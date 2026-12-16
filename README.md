@@ -170,7 +170,7 @@ Expected output: `Seeded users`. Running it again does not create duplicates.
 Start the backend:
 
 ```
-uvicorn app.main:app --reload --port 8000
+uvicorn app.main:app --reload --port 8001
 ```
 
 Expected: `Application startup complete`. The `care.db` file and the `uploads/` folder are created automatically.

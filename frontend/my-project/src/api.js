@@ -1,27 +1,32 @@
-const API = 'http://localhost:8000'
+const API = import.meta.env.VITE_API_URL || '/api'
 
 export async function api(path, options = {}) {
   const token = localStorage.getItem('token')
+  const isForm = options.body instanceof FormData
 
-  const res = await fetch(`${API}${path}`, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...options.headers,
-    },
-  })
+  let res
+  try {
+    res = await fetch(`${API}${path}`, {
+      ...options,
+      headers: {
+        ...(isForm ? {} : { 'Content-Type': 'application/json' }),
+        'ngrok-skip-browser-warning': 'true',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...options.headers,
+      },
+    })
+  } catch {
+    throw new Error("Can't reach the server. Please try again.")
+  }
 
   const data = await res.json().catch(() => null)
 
   if (!res.ok) {
     let message = 'Something went wrong'
-    if (data?.detail) {
-      if (typeof data.detail === 'string') {
-        message = data.detail
-      } else if (Array.isArray(data.detail) && data.detail[0]) {
-        message = data.detail[0].msg.replace('Value error, ', '')
-      }
+    if (typeof data?.detail === 'string') {
+      message = data.detail
+    } else if (Array.isArray(data?.detail) && data.detail[0]) {
+      message = data.detail[0].msg.replace('Value error, ', '')
     }
     throw new Error(message)
   }
