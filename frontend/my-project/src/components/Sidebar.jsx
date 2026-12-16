@@ -1,0 +1,54 @@
+const navItems = [
+  { label: 'Dashboard', key: 'dashboard', enabled: true },
+  { label: 'Resident 360° & Care', key: 'resident', enabled: true, badge: 'P1' },
+  { label: 'Knowledge Graph', key: 'graph', enabled: false, badge: 'Core' },
+  { label: 'AI Skills & Governance', key: 'skills', enabled: false, badge: 'P2' },
+  { label: 'Predictive Intelligence', key: 'predictive', enabled: false, badge: 'P3' },
+  { label: 'Compliance & Audit', key: 'compliance', enabled: false, badge: 'CQC' },
+]
+
+export default function Sidebar({ user, activePage, onNavigate, onLogout }) {
+  return (
+    <aside className="w-64 min-h-screen bg-slate-900 text-slate-200 flex flex-col">
+      <div className="px-6 py-6 border-b border-slate-800">
+        <h1 className="text-xl font-bold text-white">CuraGraph AI</h1>
+        <p className="text-xs text-teal-400 mt-1">MVP Phase 1</p>
+      </div>
+
+      <nav className="flex-1 px-3 py-4 space-y-1">
+        {navItems.map((item) => {
+          const isActive = item.key === activePage
+          return (
+            <button
+              key={item.key}
+              disabled={!item.enabled}
+              onClick={() => onNavigate(item.key)}
+              className={`w-full flex justify-between items-center px-3 py-2 rounded-lg text-sm text-left
+                ${isActive ? 'bg-teal-600 text-white' : ''}
+                ${item.enabled && !isActive ? 'hover:bg-slate-800' : ''}
+                ${!item.enabled ? 'opacity-40 cursor-not-allowed' : ''}`}
+            >
+              <span>{item.label}</span>
+              {item.badge && (
+                <span className="text-[10px] bg-slate-700 text-slate-300 px-2 py-0.5 rounded">
+                  {item.badge}
+                </span>
+              )}
+            </button>
+          )
+        })}
+      </nav>
+
+      <div className="px-6 py-4 border-t border-slate-800">
+        <p className="text-sm text-white">{user.name}</p>
+        <p className="text-xs text-slate-400 mb-3">{user.role}</p>
+        <button
+          onClick={onLogout}
+          className="w-full border border-slate-700 rounded px-3 py-2 text-sm hover:bg-slate-800"
+        >
+          Logout
+        </button>
+      </div>
+    </aside>
+  )
+}
