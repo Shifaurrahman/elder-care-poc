@@ -16,6 +16,7 @@ export default function App() {
   const [residentsLoading, setResidentsLoading] = useState(true)
   const [residentsError, setResidentsError] = useState('')
   const [selectedId, setSelectedId] = useState(null)
+  const [ontology, setOntology] = useState(null)
 
   // After login (or page reload), load what this user is allowed to do
   useEffect(() => {
@@ -43,6 +44,14 @@ export default function App() {
     if (user) loadResidents()
   }, [user, loadResidents])
 
+  // Load the active ontology version for the sidebar
+  useEffect(() => {
+    if (!user) return
+    api('/ontology/active')
+      .then((data) => setOntology(data))
+      .catch(() => setOntology(null))
+  }, [user])
+
   function handleLogin(data) {
     localStorage.setItem('token', data.access_token)
     localStorage.setItem('user', JSON.stringify({ name: data.name, role: data.role }))
@@ -56,6 +65,7 @@ export default function App() {
     setPermissions({})
     setResidents([])
     setSelectedId(null)
+    setOntology(null)
     setPage('dashboard')
     setUser(null)
   }
@@ -81,6 +91,7 @@ export default function App() {
         activePage={page}
         onNavigate={setPage}
         onLogout={handleLogout}
+        ontologyVersion={ontology?.version}
       />
 
       {page === 'dashboard' && (

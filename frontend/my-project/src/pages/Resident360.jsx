@@ -2,6 +2,7 @@ import { useState } from 'react'
 import AddResidentForm from '../components/AddResidentForm.jsx'
 import UploadDocument from '../components/UploadDocument.jsx'
 import DocumentList from '../components/DocumentList.jsx'
+import FactReview from '../components/FactReview.jsx'
 
 const TABS = [
   { key: 'documents', label: 'Document Ingestion' },
@@ -109,21 +110,35 @@ export default function Resident360({
           </div>
 
           {tab === 'documents' && resident && (
-            <div className="space-y-6">
-              {permissions.upload_file && (
-                <div className="max-w-xl">
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
+              {/* Left: upload and document list */}
+              <div className="space-y-6">
+                {permissions.upload_file && (
                   <UploadDocument
                     key={resident.id}
                     residentId={resident.id}
                     onUploaded={() => setRefreshKey((k) => k + 1)}
                   />
-                </div>
-              )}
+                )}
 
-              <section className="space-y-3 max-w-3xl">
-                <h4 className="font-semibold">Uploaded files</h4>
-                <DocumentList residentId={resident.id} refreshKey={refreshKey} />
-              </section>
+                <section className="space-y-3">
+                  <h4 className="font-semibold">Uploaded files</h4>
+                  <DocumentList
+                    residentId={resident.id}
+                    refreshKey={refreshKey}
+                    canExtract={permissions.extract_facts}
+                  />
+                </section>
+              </div>
+
+              {/* Right: fact review */}
+              <div>
+                <FactReview
+                  key={resident.id}
+                  residentId={resident.id}
+                  canReview={permissions.review_facts}
+                />
+              </div>
             </div>
           )}
         </>
