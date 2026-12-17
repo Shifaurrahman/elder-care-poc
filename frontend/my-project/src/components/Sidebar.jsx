@@ -7,12 +7,15 @@ const navItems = [
   { label: 'Compliance & Audit', key: 'compliance', enabled: false, badge: 'CQC' },
 ]
 
-export default function Sidebar({ user, activePage, onNavigate, onLogout }) {
+export default function Sidebar({ user, activePage, onNavigate, onLogout, ontologyVersion }) {
   return (
     <aside className="w-64 min-h-screen bg-slate-900 text-slate-200 flex flex-col">
       <div className="px-6 py-6 border-b border-slate-800">
         <h1 className="text-xl font-bold text-white">CuraGraph AI</h1>
-        <p className="text-xs text-teal-400 mt-1">MVP Phase 1</p>
+        <p className="text-xs text-teal-400 mt-1">MVP Phase 2</p>
+        <p className="text-xs text-slate-400 mt-1">
+          Ontology v{ontologyVersion ?? '-'}
+        </p>
       </div>
 
       <nav className="flex-1 px-3 py-4 space-y-1">
