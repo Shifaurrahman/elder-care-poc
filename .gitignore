@@ -2,6 +2,7 @@
 __pycache__/
 *.py[codz]
 *$py.class
+care.db
 
 # C extensions
 *.so
@@ -158,6 +159,7 @@ venv/
 ENV/
 env.bak/
 venv.bak/
+backend/care.db
 
 # Conda environments
 conda-meta/
