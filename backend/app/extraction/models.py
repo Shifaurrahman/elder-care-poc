@@ -31,6 +31,7 @@ class FactCandidate(Base):
     resident_id = Column(Integer, ForeignKey("residents.id"), nullable=False)
     extraction_run_id = Column(Integer, ForeignKey("extraction_runs.id"), nullable=False)
     entity_type = Column(String, nullable=False)
+    suggested_type = Column(String, nullable=True)
     relationship = Column(String, nullable=True)
     values_json = Column(Text, nullable=False)
     excerpt = Column(Text, nullable=True)

@@ -1,7 +1,12 @@
 from sqlalchemy import create_engine, Column, Integer, String, Boolean
 from sqlalchemy.orm import declarative_base, sessionmaker
 
-engine = create_engine("sqlite:///./care.db", connect_args={"check_same_thread": False})
+# timeout: wait up to 30 seconds if the database is briefly locked,
+# instead of failing straight away with "database is locked"
+engine = create_engine(
+    "sqlite:///./care.db",
+    connect_args={"check_same_thread": False, "timeout": 30},
+)
 SessionLocal = sessionmaker(bind=engine)
 Base = declarative_base()
 

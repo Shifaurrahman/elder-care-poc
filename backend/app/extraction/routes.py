@@ -35,6 +35,7 @@ def _candidate_out(c: FactCandidate) -> dict:
     return {
         "id": c.id,
         "entity_type": c.entity_type,
+        "suggested_type": c.suggested_type,
         "relationship": c.relationship,
         "values": json.loads(c.values_json),
         "excerpt": c.excerpt,

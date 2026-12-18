@@ -66,6 +66,8 @@ def classify(ontology: dict, entity_type: str, values: dict) -> tuple[str, str |
         e.startswith("Unknown entity type") or "does not allow field" in e for e in errors
     )
     if structural:
+        if entity_type == "Other":
+            return "needs_amendment", "No matching type in the ontology yet"
         return "needs_amendment", "; ".join(errors)
     if errors:
         return "rejected", "; ".join(errors)
@@ -98,6 +100,7 @@ def _save_candidate(db, document, run_id, item, ontology, source_text) -> bool:
         resident_id=document.resident_id,
         extraction_run_id=run_id,
         entity_type=entity_type,
+        suggested_type=_clean_text(item.get("suggested_type")) if entity_type == "Other" else None,
         relationship=relationship_for(ontology, entity_type),
         values_json=json.dumps(values, ensure_ascii=False),
         excerpt=excerpt,

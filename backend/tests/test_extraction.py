@@ -142,3 +142,16 @@ def test_T6_6_running_twice_creates_no_duplicates(ctx):
     assert second.candidates_found == 0
     assert second.skipped_duplicates == 2
     assert db.query(FactCandidate).filter_by(document_id=doc.id).count() == 2
+
+
+def test_T6_10_suggested_type_stored_but_does_not_change_status(ctx):
+    db, res, user, onto = ctx
+    doc = make_doc(db, res, user, SOURCE)
+    reply = {"facts": [{"entity_type": "Other", "values": {"text": "Reading books"},
+                        "suggested_type": "Hobby"}]}
+    run_extraction(db, doc, fake(reply), "test-model", onto)
+
+    row = db.query(FactCandidate).filter_by(document_id=doc.id).one()
+    assert row.entity_type == "Other"
+    assert row.suggested_type == "Hobby"
+    assert row.status == "needs_amendment"

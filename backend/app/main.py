@@ -29,7 +29,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost:5173",
-        "https://elder-care-beta.vercel.app/",
+        "https://elder-care-beta.vercel.app",
     ],
     allow_credentials=True,
     allow_methods=["*"],

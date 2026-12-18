@@ -20,7 +20,11 @@ export default function FactReview({ residentId, canReview }) {
   const [busyId, setBusyId] = useState(null)
   const [error, setError] = useState('')
 
-  // Load the resident's documents for the dropdown
+  const [editingId, setEditingId] = useState(null)
+  const [draft, setDraft] = useState({})
+  const [editError, setEditError] = useState('')
+  const [saving, setSaving] = useState(false)
+
   useEffect(() => {
     api(`/residents/${residentId}/documents`)
       .then((docs) => {
@@ -60,6 +64,35 @@ export default function FactReview({ residentId, canReview }) {
       setError(err.message)
     } finally {
       setBusyId(null)
+    }
+  }
+
+  function startEdit(c) {
+    setEditingId(c.id)
+    setDraft({ ...c.values })
+    setEditError('')
+  }
+
+  function cancelEdit() {
+    setEditingId(null)
+    setDraft({})
+    setEditError('')
+  }
+
+  async function saveEdit(c) {
+    setSaving(true)
+    setEditError('')
+    try {
+      await api(`/candidates/${c.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ values: draft }),
+      })
+      cancelEdit()
+      await loadCandidates()
+    } catch (err) {
+      setEditError(err.message)
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -122,71 +155,121 @@ export default function FactReview({ residentId, canReview }) {
       )}
 
       <div className="space-y-3">
-        {visible.map((c) => (
-          <div key={c.id} className="border rounded-lg p-4 space-y-2">
-            <div className="flex justify-between items-center">
-              <span className="font-medium">{c.entity_type}</span>
-              <span className={`text-xs px-2 py-1 rounded ${STATUS_STYLE[c.status] || ''}`}>
-                {c.status.replace('_', ' ')}
-              </span>
-            </div>
-
-            <ul className="text-sm text-slate-700 space-y-0.5">
-              {Object.entries(c.values).map(([key, value]) => (
-                <li key={key}>
-                  <span className="text-slate-500">{key}:</span> {String(value)}
-                </li>
-              ))}
-            </ul>
-
-            {c.excerpt && (
-              <blockquote
-                className={`text-sm italic border-l-4 pl-3 ${
-                  c.excerpt_verified ? 'border-slate-300 text-slate-600' : 'border-red-400 text-red-600'
-                }`}
-              >
-                "{c.excerpt}"
-                {!c.excerpt_verified && (
-                  <span className="block not-italic text-xs">
-                    This quote was not found in the document. Check the source carefully.
-                  </span>
-                )}
-              </blockquote>
-            )}
-
-            <p className="text-xs text-slate-500">
-              Page {c.page ?? '-'} · Confidence {c.confidence != null ? Math.round(c.confidence * 100) + '%' : '-'}
-            </p>
-
-            {c.status === 'needs_amendment' && (
-              <p className="text-xs text-violet-700">
-                Not in the ontology yet: {c.reason}. A care manager must approve an ontology change first.
-              </p>
-            )}
-            {c.status === 'rejected' && c.reason && (
-              <p className="text-xs text-red-600">Invalid: {c.reason}</p>
-            )}
-
-            {canReview && c.status === 'unverified' && (
-              <div className="flex gap-2 pt-1">
-                <button
-                  onClick={() => decide(c, 'approve')}
-                  disabled={busyId === c.id}
-                  className="bg-teal-600 text-white text-sm px-3 py-1.5 rounded hover:bg-teal-700 disabled:opacity-50"
-                >
-                  Approve
-                </button>
-                <button
-                  onClick={() => decide(c, 'reject')}
-                  disabled={busyId === c.id}
-                  className="border border-red-300 text-red-700 text-sm px-3 py-1.5 rounded hover:bg-red-50 disabled:opacity-50"
-                >
-                  Reject
-                </button>
+        {visible.map((c) => {
+          const isEditing = editingId === c.id
+          return (
+            <div key={c.id} className="border rounded-lg p-4 space-y-2">
+              <div className="flex justify-between items-center">
+                <span className="font-medium">
+                  {c.entity_type === 'Other' && c.suggested_type
+                    ? `Other · suggested: ${c.suggested_type}`
+                    : c.entity_type}
+                </span>
+                <span className={`text-xs px-2 py-1 rounded ${STATUS_STYLE[c.status] || ''}`}>
+                  {c.status.replace('_', ' ')}
+                </span>
               </div>
-            )}
-          </div>
-        ))}
+
+              {isEditing ? (
+                <div className="space-y-2">
+                  {Object.keys(draft).map((key) => (
+                    <label key={key} className="block text-sm">
+                      <span className="text-slate-500">{key}</span>
+                      <input
+                        value={draft[key] ?? ''}
+                        onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
+                        className="mt-1 w-full border rounded px-3 py-1.5"
+                      />
+                    </label>
+                  ))}
+                  {editError && <p className="text-red-600 text-sm">{editError}</p>}
+                </div>
+              ) : (
+                <ul className="text-sm text-slate-700 space-y-0.5">
+                  {Object.entries(c.values).map(([key, value]) => (
+                    <li key={key}>
+                      <span className="text-slate-500">{key}:</span> {String(value)}
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {c.excerpt && (
+                <blockquote
+                  className={`text-sm italic border-l-4 pl-3 ${
+                    c.excerpt_verified ? 'border-slate-300 text-slate-600' : 'border-red-400 text-red-600'
+                  }`}
+                >
+                  "{c.excerpt}"
+                  {!c.excerpt_verified && (
+                    <span className="block not-italic text-xs">
+                      This quote was not found in the document. Check the source carefully.
+                    </span>
+                  )}
+                </blockquote>
+              )}
+
+              <p className="text-xs text-slate-500">
+                Page {c.page ?? '-'} · Confidence {c.confidence != null ? Math.round(c.confidence * 100) + '%' : '-'}
+              </p>
+
+              {c.status === 'needs_amendment' && (
+                <p className="text-xs text-violet-700">
+                  Not in the ontology yet. A care manager must decide whether to add a type.
+                </p>
+              )}
+              {c.status === 'rejected' && c.reason && (
+                <p className="text-xs text-red-600">Invalid: {c.reason}</p>
+              )}
+
+              {canReview && c.status === 'unverified' && (
+                isEditing ? (
+                  <div className="flex gap-2 pt-1">
+                    <button
+                      onClick={() => saveEdit(c)}
+                      disabled={saving}
+                      className="bg-teal-600 text-white text-sm px-3 py-1.5 rounded hover:bg-teal-700 disabled:opacity-50"
+                    >
+                      {saving ? 'Saving...' : 'Save changes'}
+                    </button>
+                    <button
+                      onClick={cancelEdit}
+                      disabled={saving}
+                      className="border text-sm px-3 py-1.5 rounded hover:bg-slate-50 disabled:opacity-50"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex gap-2 pt-1">
+                    <button
+                      onClick={() => decide(c, 'approve')}
+                      disabled={busyId === c.id}
+                      className="bg-teal-600 text-white text-sm px-3 py-1.5 rounded hover:bg-teal-700 disabled:opacity-50"
+                    >
+                      Approve
+                    </button>
+                    <button
+                      onClick={() => decide(c, 'reject')}
+                      disabled={busyId === c.id}
+                      className="border border-red-300 text-red-700 text-sm px-3 py-1.5 rounded hover:bg-red-50 disabled:opacity-50"
+                    >
+                      Reject
+                    </button>
+                    {c.entity_type !== 'Other' && (
+                      <button
+                        onClick={() => startEdit(c)}
+                        className="border text-sm px-3 py-1.5 rounded hover:bg-slate-50"
+                      >
+                        Edit
+                      </button>
+                    )}
+                  </div>
+                )
+              )}
+            </div>
+          )
+        })}
       </div>
     </div>
   )
