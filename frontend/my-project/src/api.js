@@ -1,4 +1,4 @@
-const API = import.meta.env.VITE_API_URL || 'http://localhost:8001'
+export const API = import.meta.env.VITE_API_URL || 'http://localhost:8001'
 
 export async function api(path, options = {}) {
   const token = localStorage.getItem('token')
@@ -17,6 +17,15 @@ export async function api(path, options = {}) {
     })
   } catch {
     throw new Error("Can't reach the server. Please try again.")
+  }
+
+  // Expired or invalid session: clear it and go back to sign-in.
+  // The token check stops a wrong-password login from reloading the page.
+  if (res.status === 401 && token) {
+    localStorage.removeItem('token')
+    localStorage.removeItem('user')
+    window.location.reload()
+    throw new Error('Your session has expired. Please sign in again.')
   }
 
   const data = await res.json().catch(() => null)

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
+import { API } from '../api.js'
 
-const API = 'http://localhost:8001'
 const ALLOWED_EXTENSIONS = ['.pdf', '.docx', '.txt']
 
 export default function UploadDocument({ residentId, onUploaded }) {
@@ -38,18 +38,29 @@ export default function UploadDocument({ residentId, onUploaded }) {
     formData.append('file', file)
 
     try {
+      // No Content-Type here: the browser sets the multipart boundary itself
       const res = await fetch(`${API}/residents/${residentId}/documents`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
+        headers: {
+          'ngrok-skip-browser-warning': 'true',
+          Authorization: `Bearer ${localStorage.getItem('token')}`,
+        },
         body: formData,
       })
+
+      if (res.status === 401) {
+        localStorage.removeItem('token')
+        localStorage.removeItem('user')
+        window.location.reload()
+        return
+      }
 
       const data = await res.json().catch(() => null)
 
       if (!res.ok) {
         let message = 'Upload failed'
         if (typeof data?.detail === 'string') message = data.detail
-        else if (Array.isArray(data?.detail)) message = data.detail[0].msg
+        else if (Array.isArray(data?.detail) && data.detail[0]) message = data.detail[0].msg
         throw new Error(message)
       }
 
@@ -58,7 +69,9 @@ export default function UploadDocument({ residentId, onUploaded }) {
       inputRef.current.value = ''
       onUploaded?.()
     } catch (err) {
-      setError(err.message)
+      setError(err.message === 'Failed to fetch'
+        ? "Can't reach the server. Please try again."
+        : err.message)
     } finally {
       setUploading(false)
     }
