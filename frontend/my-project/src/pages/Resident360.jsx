@@ -137,6 +137,7 @@ export default function Resident360({
                   key={resident.id}
                   residentId={resident.id}
                   canReview={permissions.review_facts}
+                  refreshKey={refreshKey}
                 />
               </div>
             </div>
