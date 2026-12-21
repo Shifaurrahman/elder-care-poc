@@ -11,7 +11,7 @@ const STATUS_STYLE = {
 
 const FILTERS = ['unverified', 'approved', 'rejected', 'needs_amendment', 'all']
 
-export default function FactReview({ residentId, canReview }) {
+export default function FactReview({ residentId, canReview, refreshKey }) {
   const [documents, setDocuments] = useState([])
   const [docId, setDocId] = useState('')
   const [candidates, setCandidates] = useState([])
@@ -25,14 +25,24 @@ export default function FactReview({ residentId, canReview }) {
   const [editError, setEditError] = useState('')
   const [saving, setSaving] = useState(false)
 
-  useEffect(() => {
-    api(`/residents/${residentId}/documents`)
-      .then((docs) => {
-        setDocuments(docs)
-        setDocId((current) => current || (docs[0] ? String(docs[0].id) : ''))
+  // Load the resident's documents. Runs on mount, after each upload (refreshKey),
+  // and when the resident changes. Keeps the current selection if it still exists.
+  const loadDocuments = useCallback(async () => {
+    try {
+      const docs = await api(`/residents/${residentId}/documents`)
+      setDocuments(docs)
+      setDocId((current) => {
+        if (current && docs.some((d) => String(d.id) === current)) return current
+        return docs[0] ? String(docs[0].id) : ''
       })
-      .catch((err) => setError(err.message))
+    } catch (err) {
+      setError(err.message)
+    }
   }, [residentId])
+
+  useEffect(() => {
+    loadDocuments()
+  }, [loadDocuments, refreshKey])
 
   const loadCandidates = useCallback(async () => {
     if (!docId) {
@@ -53,6 +63,12 @@ export default function FactReview({ residentId, canReview }) {
   useEffect(() => {
     loadCandidates()
   }, [loadCandidates])
+
+  // Refresh reloads both the document list and the candidates
+  function refreshAll() {
+    loadDocuments()
+    loadCandidates()
+  }
 
   async function decide(candidate, action) {
     setBusyId(candidate.id)
@@ -113,7 +129,7 @@ export default function FactReview({ residentId, canReview }) {
           </p>
         </div>
         <button
-          onClick={loadCandidates}
+          onClick={refreshAll}
           className="text-sm text-slate-600 border rounded px-3 py-1 hover:bg-slate-50"
         >
           Refresh
