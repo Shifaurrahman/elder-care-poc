@@ -134,7 +134,7 @@ Only `unverified` facts can be approved, rejected or edited. Any other status re
 | POST | `/candidates/{id}/reject` | manager, nurse | Reject an `unverified` fact |
 | PATCH | `/candidates/{id}` | manager, nurse | Edit values of an `unverified` fact (body: `{"values": {...}}`) |
 
-Swagger: `http://127.0.0.1:8000/docs`
+Swagger: `http://127.0.0.1:8001/docs`
 
 ---
 
@@ -143,7 +143,7 @@ Swagger: `http://127.0.0.1:8000/docs`
 Backend (from `backend`, venv active):
 
 ```
-uvicorn app.main:app --reload --port 8000
+uvicorn app.main:app --reload --port 8001
 ```
 
 Frontend (from `frontend/my-project`):

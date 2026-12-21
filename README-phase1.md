@@ -175,7 +175,7 @@ uvicorn app.main:app --reload --port 8001
 
 Expected: `Application startup complete`. The `care.db` file and the `uploads/` folder are created automatically.
 
-Check the backend: open `http://localhost:8000/docs` in a browser. The Swagger page should load.
+Check the backend: open `http://localhost:8001/docs` in a browser. The Swagger page should load.
 
 Keep this terminal open.
 

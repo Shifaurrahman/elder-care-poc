@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 
-const API = 'http://localhost:8000'
+const API = 'http://localhost:8001'
 const ALLOWED_EXTENSIONS = ['.pdf', '.docx', '.txt']
 
 export default function UploadDocument({ residentId, onUploaded }) {
