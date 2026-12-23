@@ -16,8 +16,10 @@ from app.review.models import ReviewLog
 from app.review.service import edit_candidate, ReviewError
 
 REPLY = {"facts": [
-    {"entity_type": "Medication", "values": {"name": "Amlodipine", "dose": "5 mg",
-     "frequency": "once daily"}, "excerpt": "Amlodipine 5 mg, once daily", "page": 1, "confidence": 0.95},
+    {"entity_type": "Medication", "values": {"name": "Amlodipine"},
+     "excerpt": "Amlodipine 5 mg, once daily", "page": 1, "confidence": 0.95},
+    {"entity_type": "MedicationPrescription", "values": {"dose": "5 mg", "frequency": "once daily"},
+     "excerpt": "Amlodipine 5 mg, once daily", "page": 1, "confidence": 0.95},
     {"entity_type": "Allergy", "values": {"substance": "Sulfa drugs"},
      "excerpt": "Allergy Sulfa drugs", "page": 1, "confidence": 0.95},
     {"entity_type": "Other", "values": {"text": "Reading books"}, "suggested_type": "Hobby",
@@ -52,49 +54,46 @@ def ctx():
 
 def test_T7b_1_edit_dose_keeps_status_unverified(ctx):
     db, user, onto, rows = ctx
-    med = rows["Medication"]
-    edit_candidate(db, med.id, {"name": "Amlodipine", "dose": "10 mg", "frequency": "once daily"},
-                   user, onto)
-    db.refresh(med)
-    assert med.status == "unverified"
-    assert json.loads(med.values_json)["dose"] == "10 mg"
+    rx = rows["MedicationPrescription"]
+    edit_candidate(db, rx.id, {"dose": "10 mg", "frequency": "once daily"}, user, onto)
+    db.refresh(rx)
+    assert rx.status == "unverified"
+    assert json.loads(rx.values_json)["dose"] == "10 mg"
 
 
 def test_T7b_2_unknown_field_refused_and_values_unchanged(ctx):
     db, user, onto, rows = ctx
-    med = rows["Medication"]
+    rx = rows["MedicationPrescription"]
     with pytest.raises(ReviewError) as e:
-        edit_candidate(db, med.id, {"name": "Amlodipine", "nickname": "amlo"}, user, onto)
+        edit_candidate(db, rx.id, {"dose": "5 mg", "nickname": "amlo"}, user, onto)
     assert e.value.status == 422
-    db.refresh(med)
-    assert json.loads(med.values_json)["dose"] == "5 mg"
+    db.refresh(rx)
+    assert json.loads(rx.values_json)["dose"] == "5 mg"
 
 
 def test_T7b_3_missing_required_field_refused(ctx):
     db, user, onto, rows = ctx
     med = rows["Medication"]
     with pytest.raises(ReviewError) as e:
-        edit_candidate(db, med.id, {"dose": "10 mg"}, user, onto)
+        edit_candidate(db, med.id, {"form": "tablet"}, user, onto)
     assert e.value.status == 422
     assert "name" in e.value.detail
 
 
 def test_T7b_4_excerpt_unchanged_after_edit(ctx):
     db, user, onto, rows = ctx
-    med = rows["Medication"]
-    before = (med.excerpt, med.excerpt_verified)
-    edit_candidate(db, med.id, {"name": "Amlodipine", "dose": "10 mg", "frequency": "once daily"},
-                   user, onto)
-    db.refresh(med)
-    assert (med.excerpt, med.excerpt_verified) == before
+    rx = rows["MedicationPrescription"]
+    before = (rx.excerpt, rx.excerpt_verified)
+    edit_candidate(db, rx.id, {"dose": "10 mg", "frequency": "once daily"}, user, onto)
+    db.refresh(rx)
+    assert (rx.excerpt, rx.excerpt_verified) == before
 
 
 def test_T7b_5_edit_logged_with_old_and_new_values(ctx):
     db, user, onto, rows = ctx
-    med = rows["Medication"]
-    edit_candidate(db, med.id, {"name": "Amlodipine", "dose": "10 mg", "frequency": "once daily"},
-                   user, onto)
-    logs = db.query(ReviewLog).filter_by(candidate_id=med.id, action="edit").all()
+    rx = rows["MedicationPrescription"]
+    edit_candidate(db, rx.id, {"dose": "10 mg", "frequency": "once daily"}, user, onto)
+    logs = db.query(ReviewLog).filter_by(candidate_id=rx.id, action="edit").all()
     assert len(logs) == 1
     assert json.loads(logs[0].old_values)["dose"] == "5 mg"
     assert json.loads(logs[0].new_values)["dose"] == "10 mg"
@@ -103,41 +102,39 @@ def test_T7b_5_edit_logged_with_old_and_new_values(ctx):
 
 def test_T7b_6_approved_fact_cannot_be_edited(ctx):
     db, user, onto, rows = ctx
-    med = rows["Medication"]
-    med.status = "approved"
+    rx = rows["MedicationPrescription"]
+    rx.status = "approved"
     db.commit()
     with pytest.raises(ReviewError) as e:
-        edit_candidate(db, med.id, {"name": "Amlodipine", "dose": "10 mg"}, user, onto)
+        edit_candidate(db, rx.id, {"dose": "10 mg", "frequency": "once daily"}, user, onto)
     assert e.value.status == 409
 
 
 def test_T7b_7_other_fact_cannot_be_edited(ctx):
     db, user, onto, rows = ctx
-    other = rows["Other"]
     with pytest.raises(ReviewError) as e:
-        edit_candidate(db, other.id, {"text": "Knitting"}, user, onto)
+        edit_candidate(db, rows["Other"].id, {"text": "Knitting"}, user, onto)
     assert e.value.status == 409
 
 
 def test_T7b_8_no_change_is_refused(ctx):
     db, user, onto, rows = ctx
-    med = rows["Medication"]
+    rx = rows["MedicationPrescription"]
     with pytest.raises(ReviewError) as e:
-        edit_candidate(db, med.id, {"name": "Amlodipine", "dose": "5 mg", "frequency": "once daily"},
-                       user, onto)
+        edit_candidate(db, rx.id, {"dose": "5 mg", "frequency": "once daily"}, user, onto)
     assert e.value.status == 422
 
 
 def test_T7b_9_edit_that_duplicates_another_fact_is_refused(ctx):
     db, user, onto, rows = ctx
-    doc = db.get(Document, rows["Medication"].document_id)
-    second = {"facts": [{"entity_type": "Medication",
-                         "values": {"name": "Amlodipine", "dose": "10 mg", "frequency": "once daily"},
-                         "excerpt": "Amlodipine 10 mg", "page": 1, "confidence": 0.9}]}
+    from app.documents.models import Document as Doc
+    doc = db.get(Doc, rows["MedicationPrescription"].document_id)
+    second = {"facts": [{"entity_type": "MedicationPrescription",
+                         "values": {"dose": "10 mg", "frequency": "once daily"},
+                         "excerpt": "Amlodipine 10 mg once daily", "page": 1, "confidence": 0.9}]}
     run_extraction(db, doc, lambda prompt: json.dumps(second), "test-model", onto)
 
-    med = rows["Medication"]
+    rx = rows["MedicationPrescription"]
     with pytest.raises(ReviewError) as e:
-        edit_candidate(db, med.id, {"name": "Amlodipine", "dose": "10 mg", "frequency": "once daily"},
-                       user, onto)
+        edit_candidate(db, rx.id, {"dose": "10 mg", "frequency": "once daily"}, user, onto)
     assert e.value.status == 409

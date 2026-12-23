@@ -1,0 +1,63 @@
+{
+    "@context": {
+      "ec": "http://example.org/elder-care#",
+      "owl": "http://www.w3.org/2002/07/owl#",
+      "rdf": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+      "rdfs": "http://www.w3.org/2000/01/rdf-schema#",
+      "xsd": "http://www.w3.org/2001/XMLSchema#"
+    },
+    "@graph": [
+      {
+        "@id": "ec:ontology",
+        "@type": "owl:Ontology",
+        "rdfs:label": "Elder Care Core Ontology (sample subset)",
+        "rdfs:comment": "Sample subset of the Core Elderly Care Ontology v1.0.0: Resident, Allergy, Medication, MedicationPrescription.",
+        "owl:versionInfo": "1.0.0",
+        "ec:status": "draft"
+      },
+  
+      { "@id": "ec:Entity", "@type": "owl:Class", "rdfs:label": "Entity", "ec:abstract": true },
+      { "@id": "ec:Entity.id", "@type": "owl:DatatypeProperty", "rdfs:label": "id", "rdfs:domain": { "@id": "ec:Entity" }, "ec:valueType": "uuid" },
+      { "@id": "ec:Entity.organisationId", "@type": "owl:DatatypeProperty", "rdfs:label": "organisationId", "rdfs:domain": { "@id": "ec:Entity" }, "ec:valueType": "string" },
+      { "@id": "ec:Entity.createdAt", "@type": "owl:DatatypeProperty", "rdfs:label": "createdAt", "rdfs:domain": { "@id": "ec:Entity" }, "ec:valueType": "datetime" },
+  
+      { "@id": "ec:Person", "@type": "owl:Class", "rdfs:label": "Person", "rdfs:subClassOf": { "@id": "ec:Entity" } },
+      { "@id": "ec:Person.firstName", "@type": "owl:DatatypeProperty", "rdfs:label": "firstName", "rdfs:domain": { "@id": "ec:Person" }, "ec:valueType": "string", "ec:required": true },
+      { "@id": "ec:Person.lastName", "@type": "owl:DatatypeProperty", "rdfs:label": "lastName", "rdfs:domain": { "@id": "ec:Person" }, "ec:valueType": "string", "ec:required": true },
+      { "@id": "ec:Person.dateOfBirth", "@type": "owl:DatatypeProperty", "rdfs:label": "dateOfBirth", "rdfs:domain": { "@id": "ec:Person" }, "ec:valueType": "date", "ec:required": true },
+      { "@id": "ec:Person.contactDetails", "@type": "owl:DatatypeProperty", "rdfs:label": "contactDetails", "rdfs:domain": { "@id": "ec:Person" }, "ec:valueType": "object" },
+  
+      { "@id": "ec:Resident", "@type": "owl:Class", "rdfs:label": "Resident", "rdfs:subClassOf": { "@id": "ec:Person" }, "rdfs:comment": "Central entity representing an elderly care receiver" },
+      { "@id": "ec:Resident.residentId", "@type": "owl:DatatypeProperty", "rdfs:label": "residentId", "rdfs:domain": { "@id": "ec:Resident" }, "ec:valueType": "string" },
+      { "@id": "ec:Resident.preferredName", "@type": "owl:DatatypeProperty", "rdfs:label": "preferredName", "rdfs:domain": { "@id": "ec:Resident" }, "ec:valueType": "string" },
+      { "@id": "ec:Resident.personalHistory", "@type": "owl:DatatypeProperty", "rdfs:label": "personalHistory", "rdfs:domain": { "@id": "ec:Resident" }, "ec:valueType": "text" },
+      { "@id": "ec:Resident.admissionDate", "@type": "owl:DatatypeProperty", "rdfs:label": "admissionDate", "rdfs:domain": { "@id": "ec:Resident" }, "ec:valueType": "date" },
+      { "@id": "ec:Resident.communicationNeeds", "@type": "owl:DatatypeProperty", "rdfs:label": "communicationNeeds", "rdfs:domain": { "@id": "ec:Resident" }, "ec:valueType": "text" },
+      { "@id": "ec:Resident.status", "@type": "owl:DatatypeProperty", "rdfs:label": "status", "rdfs:domain": { "@id": "ec:Resident" }, "ec:valueType": "string" },
+  
+      { "@id": "ec:Allergy", "@type": "owl:Class", "rdfs:label": "Allergy", "rdfs:subClassOf": { "@id": "ec:Entity" }, "rdfs:comment": "A stated allergy to a substance", "ec:temporal": true },
+      { "@id": "ec:Allergy.substance", "@type": "owl:DatatypeProperty", "rdfs:label": "substance", "rdfs:domain": { "@id": "ec:Allergy" }, "ec:valueType": "CodeableConcept", "ec:required": true },
+      { "@id": "ec:Allergy.reaction", "@type": "owl:DatatypeProperty", "rdfs:label": "reaction", "rdfs:domain": { "@id": "ec:Allergy" }, "ec:valueType": "string" },
+      { "@id": "ec:Allergy.severity", "@type": "owl:DatatypeProperty", "rdfs:label": "severity", "rdfs:domain": { "@id": "ec:Allergy" }, "ec:valueType": "string" },
+      { "@id": "ec:Allergy.verificationStatus", "@type": "owl:DatatypeProperty", "rdfs:label": "verificationStatus", "rdfs:domain": { "@id": "ec:Allergy" }, "ec:valueType": "string" },
+  
+      { "@id": "ec:Medication", "@type": "owl:Class", "rdfs:label": "Medication", "rdfs:subClassOf": { "@id": "ec:Entity" }, "rdfs:comment": "A named medicine" },
+      { "@id": "ec:Medication.name", "@type": "owl:DatatypeProperty", "rdfs:label": "name", "rdfs:domain": { "@id": "ec:Medication" }, "ec:valueType": "string", "ec:required": true },
+      { "@id": "ec:Medication.medicationCode", "@type": "owl:DatatypeProperty", "rdfs:label": "medicationCode", "rdfs:domain": { "@id": "ec:Medication" }, "ec:valueType": "CodeableConcept" },
+      { "@id": "ec:Medication.form", "@type": "owl:DatatypeProperty", "rdfs:label": "form", "rdfs:domain": { "@id": "ec:Medication" }, "ec:valueType": "string" },
+      { "@id": "ec:Medication.strength", "@type": "owl:DatatypeProperty", "rdfs:label": "strength", "rdfs:domain": { "@id": "ec:Medication" }, "ec:valueType": "Quantity" },
+  
+      { "@id": "ec:MedicationPrescription", "@type": "owl:Class", "rdfs:label": "MedicationPrescription", "rdfs:subClassOf": { "@id": "ec:Entity" }, "rdfs:comment": "A dose and frequency of a medicine for a resident", "ec:temporal": true },
+      { "@id": "ec:MedicationPrescription.dose", "@type": "owl:DatatypeProperty", "rdfs:label": "dose", "rdfs:domain": { "@id": "ec:MedicationPrescription" }, "ec:valueType": "Quantity" },
+      { "@id": "ec:MedicationPrescription.frequency", "@type": "owl:DatatypeProperty", "rdfs:label": "frequency", "rdfs:domain": { "@id": "ec:MedicationPrescription" }, "ec:valueType": "string" },
+      { "@id": "ec:MedicationPrescription.route", "@type": "owl:DatatypeProperty", "rdfs:label": "route", "rdfs:domain": { "@id": "ec:MedicationPrescription" }, "ec:valueType": "string" },
+      { "@id": "ec:MedicationPrescription.instructions", "@type": "owl:DatatypeProperty", "rdfs:label": "instructions", "rdfs:domain": { "@id": "ec:MedicationPrescription" }, "ec:valueType": "text" },
+      { "@id": "ec:MedicationPrescription.startDate", "@type": "owl:DatatypeProperty", "rdfs:label": "startDate", "rdfs:domain": { "@id": "ec:MedicationPrescription" }, "ec:valueType": "datetime" },
+      { "@id": "ec:MedicationPrescription.endDate", "@type": "owl:DatatypeProperty", "rdfs:label": "endDate", "rdfs:domain": { "@id": "ec:MedicationPrescription" }, "ec:valueType": "datetime" },
+      { "@id": "ec:MedicationPrescription.status", "@type": "owl:DatatypeProperty", "rdfs:label": "status", "rdfs:domain": { "@id": "ec:MedicationPrescription" }, "ec:valueType": "string" },
+  
+      { "@id": "ec:hasAllergy", "@type": "owl:ObjectProperty", "rdfs:label": "hasAllergy", "rdfs:domain": { "@id": "ec:Resident" }, "rdfs:range": { "@id": "ec:Allergy" }, "ec:temporal": true },
+      { "@id": "ec:hasPrescription", "@type": "owl:ObjectProperty", "rdfs:label": "hasPrescription", "rdfs:domain": { "@id": "ec:Resident" }, "rdfs:range": { "@id": "ec:MedicationPrescription" }, "ec:temporal": true },
+      { "@id": "ec:prescribesMedication", "@type": "owl:ObjectProperty", "rdfs:label": "prescribesMedication", "rdfs:domain": { "@id": "ec:MedicationPrescription" }, "rdfs:range": { "@id": "ec:Medication" } }
+    ]
+  }

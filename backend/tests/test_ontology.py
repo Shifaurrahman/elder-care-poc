@@ -9,6 +9,8 @@ from app.ontology.registry import (
     validate_entity,
     validate_relationship,
 )
+from app.ontology.jsonld import read_jsonld, to_jsonld
+from app.ontology.registry import ontology_file
 
 
 @pytest.fixture
@@ -51,16 +53,16 @@ def test_T4_7_missing_file_gives_clear_error(tmp_path, monkeypatch):
 
 
 def test_T4_8_new_version_file_loads_without_code_change(tmp_path, monkeypatch):
-    data = json.loads((ONTOLOGY_DIR / "elder_care_ontology_v1.0.0.json").read_text(encoding="utf-8"))
+    data = read_jsonld(ontology_file("1.0.0", ONTOLOGY_DIR))
     data["ontology"]["version"] = "1.0.1"
-    (tmp_path / "elder_care_ontology_v1.0.1.json").write_text(json.dumps(data), encoding="utf-8")
+    (tmp_path / "elder_care_ontology_v1.0.1.jsonld").write_text(
+        json.dumps(to_jsonld(data)), encoding="utf-8")
 
     monkeypatch.setenv("ONTOLOGY_VERSION", "1.0.1")
     onto = load_active_ontology(directory=tmp_path)
     assert onto["ontology"]["version"] == "1.0.1"
 
-
 def test_invalid_json_gives_clear_error(tmp_path):
-    (tmp_path / "elder_care_ontology_v1.0.0.json").write_text("{ not json", encoding="utf-8")
+    (tmp_path / "elder_care_ontology_v1.0.0.jsonld").write_text("{ not json", encoding="utf-8")
     with pytest.raises(OntologyError, match="not valid JSON"):
         load_ontology("1.0.0", directory=tmp_path)

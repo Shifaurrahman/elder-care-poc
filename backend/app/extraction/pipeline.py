@@ -51,12 +51,18 @@ def parse_model_output(raw: str) -> list[dict]:
     return data["facts"]
 
 
-def content_hash(document_id: int, entity_type: str, values: dict) -> str:
+def content_hash(document_id: int, entity_type: str, values: dict, excerpt: str | None = None) -> str:
     payload = json.dumps(
-        {"doc": document_id, "type": entity_type, "values": values},
+        {
+            "doc": document_id,
+            "type": entity_type,
+            "values": values,
+            "excerpt": _normalise(excerpt) if excerpt else None,
+        },
         sort_keys=True, ensure_ascii=False,
     )
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
 
 
 def classify(ontology: dict, entity_type: str, values: dict) -> tuple[str, str | None]:
@@ -77,11 +83,12 @@ def classify(ontology: dict, entity_type: str, values: dict) -> tuple[str, str |
 
 
 def _save_candidate(db, document, run_id, item, ontology, source_text) -> bool:
-    """Save one candidate. Returns False if the same fact already exists for this document."""
     entity_type = item["entity_type"].strip()
     values = item["values"]
+    excerpt = _clean_text(item.get("excerpt"))
+    confidence = _to_float(item.get("confidence"))
 
-    digest = content_hash(document.id, entity_type, values)
+    digest = content_hash(document.id, entity_type, values, excerpt)
     exists = (
         db.query(FactCandidate.id)
         .filter(FactCandidate.document_id == document.id,
@@ -91,26 +98,31 @@ def _save_candidate(db, document, run_id, item, ontology, source_text) -> bool:
     if exists:
         return False
 
-    status, reason = classify(ontology, entity_type, values)
-    excerpt = _clean_text(item.get("excerpt"))
-    verified = bool(excerpt) and _normalise(excerpt) in _normalise(source_text)
+    if excerpt is None:
+        status, reason = "rejected", "Missing source quote (excerpt)"
+    elif confidence is None or not (0 <= confidence <= 1):
+        status, reason = "rejected", "Missing or invalid confidence (must be 0 to 1)"
+    else:
+        status, reason = classify(ontology, entity_type, values)
+        if status == "unverified" and _normalise(excerpt) not in _normalise(source_text):
+            status, reason = "needs_review", "Quote not found in the document text"
 
     db.add(FactCandidate(
         document_id=document.id,
         resident_id=document.resident_id,
         extraction_run_id=run_id,
         entity_type=entity_type,
-        suggested_type=_clean_text(item.get("suggested_type")) if entity_type == "Other" else None,
         relationship=relationship_for(ontology, entity_type),
         values_json=json.dumps(values, ensure_ascii=False),
         excerpt=excerpt,
-        excerpt_verified=verified,
+        excerpt_verified=bool(excerpt) and _normalise(excerpt) in _normalise(source_text),
         page=_to_int(item.get("page")),
-        confidence=_to_float(item.get("confidence")),
+        confidence=confidence,
         status=status,
         reason=reason,
         content_hash=digest,
         ontology_version=ontology["ontology"]["version"],
+        suggested_type=_clean_text(item.get("suggested_type")) if entity_type == "Other" else None,
     ))
     return True
 
@@ -166,3 +178,5 @@ def run_extraction(db, document, call_model, model_name, ontology, requested_by=
     except Exception as exc:
         db.rollback()  # discard any candidates from this run
         return _finish(db, run_id, "failed", 0, 0, error=str(exc)[:500])
+
+

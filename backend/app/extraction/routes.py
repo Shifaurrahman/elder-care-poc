@@ -4,7 +4,8 @@ from sqlalchemy import desc
 
 from app.auth.deps import get_db, require_permission
 from app.documents.models import Document
-from app.ontology.registry import load_active_ontology
+from app.ontology.amendments import current_version
+from app.ontology.registry import load_ontology
 from .claude_extractor import call_claude, model_name
 from .models import ExtractionRun, FactCandidate
 from .pipeline import run_extraction
@@ -55,9 +56,8 @@ def extract_facts(
     db=Depends(get_db),
 ):
     doc = _get_document(db, document_id)
-    run = run_extraction(
-        db, doc, call_claude, model_name(), load_active_ontology(), requested_by=user.id
-    )
+    onto = load_ontology(current_version(db))
+    run = run_extraction(db, doc, call_claude, model_name(), onto, requested_by=user.id)
     return _run_out(run)
 
 

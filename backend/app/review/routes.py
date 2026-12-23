@@ -1,13 +1,12 @@
 import json
-from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from app.auth.deps import get_db, require_permission
-from app.extraction.models import FactCandidate
-from app.ontology.registry import load_active_ontology
-from .models import ReviewLog
-from .service import edit_candidate, ReviewError
+from app.ontology.amendments import current_version
+from app.ontology.registry import load_ontology
+from . import service as svc
+from .service import ReviewError
 
 router = APIRouter(prefix="/candidates", tags=["review"])
 
@@ -16,63 +15,56 @@ class EditIn(BaseModel):
     values: dict
 
 
-def _decide(db, candidate_id: int, action: str, new_status: str, user) -> dict:
-    candidate = db.get(FactCandidate, candidate_id)
-    if not candidate:
-        raise HTTPException(status_code=404, detail="Candidate not found")
+class ReclassifyIn(BaseModel):
+    entity_type: str
+    values: dict
 
-    # Only unverified facts can be decided. This stops a second click from changing a decision.
-    if candidate.status != "unverified":
-        raise HTTPException(
-            status_code=409,
-            detail=f"Only unverified facts can be reviewed (current status: {candidate.status})",
-        )
 
-    old_status = candidate.status
-    candidate.status = new_status
-    db.add(ReviewLog(
-        candidate_id=candidate.id,
-        action=action,
-        old_status=old_status,
-        new_status=new_status,
-        decided_by=user.id,
-        decided_at=datetime.utcnow(),
-    ))
-    db.commit()
-    return {"id": candidate.id, "status": candidate.status}
+def _fail(e: ReviewError):
+    raise HTTPException(status_code=e.status, detail=e.detail)
 
 
 @router.post("/{candidate_id}/approve")
-def approve_candidate(
-    candidate_id: int,
-    user=Depends(require_permission("review_facts")),
-    db=Depends(get_db),
-):
-    return _decide(db, candidate_id, "approve", "approved", user)
+def approve(candidate_id: int, user=Depends(require_permission("review_facts")), db=Depends(get_db)):
+    try:
+        return svc.approve_candidate(db, candidate_id, user)
+    except ReviewError as e:
+        _fail(e)
 
 
 @router.post("/{candidate_id}/reject")
-def reject_candidate(
-    candidate_id: int,
-    user=Depends(require_permission("review_facts")),
-    db=Depends(get_db),
-):
-    return _decide(db, candidate_id, "reject", "rejected", user)
+def reject(candidate_id: int, user=Depends(require_permission("review_facts")), db=Depends(get_db)):
+    try:
+        return svc.reject_candidate(db, candidate_id, user)
+    except ReviewError as e:
+        _fail(e)
+
+
+@router.post("/{candidate_id}/accept-amendment")
+def accept_amendment(candidate_id: int, user=Depends(require_permission("review_facts")),
+                     db=Depends(get_db)):
+    try:
+        return svc.accept_amendment(db, candidate_id, user)
+    except ReviewError as e:
+        _fail(e)
+
+
+@router.post("/{candidate_id}/reclassify")
+def reclassify(candidate_id: int, data: ReclassifyIn,
+               user=Depends(require_permission("review_facts")), db=Depends(get_db)):
+    try:
+        return svc.reclassify(db, candidate_id, data.entity_type, data.values, user,
+                              load_ontology(current_version(db)))
+    except ReviewError as e:
+        _fail(e)
 
 
 @router.patch("/{candidate_id}")
-def edit_candidate_route(
-    candidate_id: int,
-    data: EditIn,
-    user=Depends(require_permission("review_facts")),
-    db=Depends(get_db),
-):
+def edit(candidate_id: int, data: EditIn, user=Depends(require_permission("review_facts")),
+         db=Depends(get_db)):
     try:
-        candidate = edit_candidate(db, candidate_id, data.values, user, load_active_ontology())
+        c = svc.edit_candidate(db, candidate_id, data.values, user,
+                               load_ontology(current_version(db)))
     except ReviewError as e:
-        raise HTTPException(status_code=e.status, detail=e.detail)
-    return {
-        "id": candidate.id,
-        "status": candidate.status,
-        "values": json.loads(candidate.values_json),
-    }
+        _fail(e)
+    return {"id": c.id, "status": c.status, "values": json.loads(c.values_json)}
