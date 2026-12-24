@@ -4,6 +4,11 @@ PERMISSIONS = {
     "upload_file": {"manager", "nurse"},
     "extract_facts": {"manager", "nurse"},
     "review_facts": {"manager", "nurse"},
+    "view_ontology": {"manager", "nurse", "caregiver"},
+    "propose_amendment": {"manager", "nurse"},
+    "approve_amendment": {"manager"},
+    "activate_ontology": {"manager"},
+    "reprocess_documents": {"manager"},
 }
 
 

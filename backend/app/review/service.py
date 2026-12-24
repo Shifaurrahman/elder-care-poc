@@ -5,8 +5,10 @@ from sqlalchemy.exc import IntegrityError
 
 from app.extraction.models import FactCandidate
 from app.extraction.pipeline import content_hash
-from app.ontology.registry import validate_entity
+from app.ontology.registry import relationship_for, validate_entity
 from .models import ReviewLog
+
+OPEN = ("unverified", "needs_amendment", "amendment_accepted")
 
 
 class ReviewError(Exception):
@@ -16,69 +18,156 @@ class ReviewError(Exception):
         self.detail = detail
 
 
-def edit_candidate(db, candidate_id: int, new_values: dict, user, ontology: dict) -> FactCandidate:
-    # Read the user id first, so no lazy load (and no autoflush) happens mid-update
-    user_id = user.id
-
-    candidate = db.get(FactCandidate, candidate_id)
-    if candidate is None:
+def _get(db, candidate_id: int) -> FactCandidate:
+    c = db.get(FactCandidate, candidate_id)
+    if c is None:
         raise ReviewError(404, "Candidate not found")
+    return c
 
-    if candidate.status != "unverified":
-        raise ReviewError(
-            409, f"Only unverified facts can be edited (current status: {candidate.status})"
-        )
 
-    # Defence in depth: "Other" facts are always needs_amendment, so the check above covers them.
-    if candidate.entity_type == "Other":
-        raise ReviewError(409, "Facts without a matching type cannot be edited")
+def _log(db, c, user_id, action, old_status, new_status, old_payload=None, new_payload=None):
+    db.add(ReviewLog(
+        candidate_id=c.id,
+        action=action,
+        old_status=old_status,
+        new_status=new_status,
+        old_values=json.dumps(old_payload, ensure_ascii=False) if old_payload is not None else None,
+        new_values=json.dumps(new_payload, ensure_ascii=False) if new_payload is not None else None,
+        decided_by=user_id,
+        decided_at=datetime.utcnow(),
+    ))
 
-    if not isinstance(new_values, dict) or not new_values:
-        raise ReviewError(422, "Values must be a non-empty object")
 
-    errors = validate_entity(ontology, candidate.entity_type, new_values)
-    if errors:
-        raise ReviewError(422, "; ".join(errors))
+def _duplicate_values_exist(db, c, entity_type: str, values: dict) -> bool:
+    """Duplicate = same type and same values in the same document (the quote is ignored)."""
+    rows = db.query(FactCandidate).filter(
+        FactCandidate.document_id == c.document_id,
+        FactCandidate.entity_type == entity_type,
+        FactCandidate.id != c.id,
+    ).all()
+    return any(json.loads(r.values_json) == values for r in rows)
 
-    old_values = json.loads(candidate.values_json)
-    if old_values == new_values:
-        raise ReviewError(422, "Nothing to save: the values are unchanged")
 
-    new_hash = content_hash(candidate.document_id, candidate.entity_type, new_values)
-
-    # Explicit duplicate check, so the refusal is a clean 409 and not a database error
-    duplicate = (
-        db.query(FactCandidate.id)
-        .filter(
-            FactCandidate.document_id == candidate.document_id,
-            FactCandidate.content_hash == new_hash,
-            FactCandidate.id != candidate.id,
-        )
-        .first()
-    )
-    if duplicate:
-        raise ReviewError(409, "The same fact already exists for this document")
-
-    old_json = json.dumps(old_values, ensure_ascii=False)
-    new_json = json.dumps(new_values, ensure_ascii=False)
-
+def _commit(db):
     try:
-        candidate.values_json = new_json
-        candidate.content_hash = new_hash
-        db.add(ReviewLog(
-            candidate_id=candidate.id,
-            action="edit",
-            old_status="unverified",
-            new_status="unverified",
-            old_values=old_json,
-            new_values=new_json,
-            decided_by=user_id,
-            decided_at=datetime.utcnow(),
-        ))
         db.commit()
     except IntegrityError:
-        # Backstop for two edits racing each other
         db.rollback()
         raise ReviewError(409, "The same fact already exists for this document")
 
-    return candidate
+
+def approve_candidate(db, candidate_id: int, user) -> dict:
+    user_id = user.id
+    c = _get(db, candidate_id)
+    if c.status != "unverified":
+        raise ReviewError(409, f"Only unverified facts can be reviewed (current status: {c.status})")
+    old = c.status
+    c.status = "approved"
+    _log(db, c, user_id, "approve", old, "approved")
+    db.commit()
+    return {"id": c.id, "status": c.status}
+
+
+def reject_candidate(db, candidate_id: int, user) -> dict:
+    user_id = user.id
+    c = _get(db, candidate_id)
+    if c.status not in OPEN:
+        raise ReviewError(409, f"This fact cannot be rejected (current status: {c.status})")
+    old = c.status
+    c.status = "rejected"
+    _log(db, c, user_id, "reject", old, "rejected")
+    db.commit()
+    return {"id": c.id, "status": c.status}
+
+
+def reclassify(db, candidate_id: int, new_type: str, new_values: dict, user, ontology: dict) -> dict:
+    """Change the type of one fact to an existing ontology type. Fixes a wrong LLM label
+    for this fact only. The ontology itself does not change."""
+    user_id = user.id
+    c = _get(db, candidate_id)
+    if c.status not in OPEN:
+        raise ReviewError(409, f"This fact cannot be changed (current status: {c.status})")
+
+    new_type = (new_type or "").strip()
+    if not new_type or new_type == "Other":
+        raise ReviewError(422, "Choose a real type from the ontology")
+    if new_type not in ontology["entityTypes"]:
+        raise ReviewError(422, f"Unknown type: {new_type}")
+    if ontology["entityTypes"][new_type].get("abstract"):
+        raise ReviewError(422, f"{new_type} is abstract and cannot be stored directly")
+
+    rel = relationship_for(ontology, new_type)
+    if rel is None:
+        raise ReviewError(422, f"{new_type} cannot be linked to a resident")
+
+    if not isinstance(new_values, dict) or not new_values:
+        raise ReviewError(422, "Values must be a non-empty object")
+    errors = validate_entity(ontology, new_type, new_values)
+    if errors:
+        raise ReviewError(422, "; ".join(errors))
+
+    if _duplicate_values_exist(db, c, new_type, new_values):
+        raise ReviewError(409, "The same fact already exists for this document")
+
+    old_status = c.status
+    old_payload = {"entity_type": c.entity_type, "values": json.loads(c.values_json)}
+    c.entity_type = new_type
+    c.relationship = rel
+    c.values_json = json.dumps(new_values, ensure_ascii=False)
+    c.content_hash = content_hash(c.document_id, new_type, new_values, c.excerpt)
+    c.status = "unverified"
+    c.reason = None
+    c.suggested_type = None
+    _log(db, c, user_id, "reclassify", old_status, "unverified",
+         old_payload, {"entity_type": new_type, "values": new_values})
+    _commit(db)
+    return {"id": c.id, "status": c.status, "entity_type": c.entity_type,
+            "relationship": c.relationship, "values": new_values}
+
+
+def edit_candidate(db, candidate_id: int, new_values: dict, user, ontology: dict) -> FactCandidate:
+    user_id = user.id
+    c = _get(db, candidate_id)
+    if c.status != "unverified":
+        raise ReviewError(409, f"Only unverified facts can be edited (current status: {c.status})")
+    if c.entity_type == "Other":
+        raise ReviewError(409, "Facts without a matching type cannot be edited")
+    if not isinstance(new_values, dict) or not new_values:
+        raise ReviewError(422, "Values must be a non-empty object")
+
+    errors = validate_entity(ontology, c.entity_type, new_values)
+    if errors:
+        raise ReviewError(422, "; ".join(errors))
+
+    old_values = json.loads(c.values_json)
+    if old_values == new_values:
+        raise ReviewError(422, "Nothing to save: the values are unchanged")
+
+    if _duplicate_values_exist(db, c, c.entity_type, new_values):
+        raise ReviewError(409, "The same fact already exists for this document")
+
+    c.values_json = json.dumps(new_values, ensure_ascii=False)
+    c.content_hash = content_hash(c.document_id, c.entity_type, new_values, c.excerpt)
+    _log(db, c, user_id, "edit", "unverified", "unverified", old_values, new_values)
+    _commit(db)
+    return c
+
+
+def accept_amendment(db, candidate_id: int, user) -> dict:
+    """Mark a fact as a proposed new type or field, then group it into its proposal right away."""
+    from app.ontology.amendments import candidate_keys, current_version, propose
+    from app.ontology.registry import load_ontology
+
+    user_id = user.id
+    c = _get(db, candidate_id)
+    if c.status != "needs_amendment":
+        raise ReviewError(409, f"Only needs-amendment facts can be accepted (current status: {c.status})")
+    c.status = "amendment_accepted"
+    _log(db, c, user_id, "accept_amendment", "needs_amendment", "amendment_accepted")
+    db.commit()
+
+    onto = load_ontology(current_version(db))
+    keys = set(candidate_keys(onto, c))
+    if keys:
+        propose(db, user, only_keys=keys)
+    return {"id": c.id, "status": c.status}

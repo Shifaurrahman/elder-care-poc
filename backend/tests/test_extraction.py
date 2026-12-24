@@ -49,8 +49,9 @@ def fake(reply):
 GOOD_REPLY = {"facts": [
     {"entity_type": "Allergy", "values": {"substance": "Penicillin", "reaction": "rash"},
      "excerpt": "allergic to penicillin, causing a rash", "page": 1, "confidence": 0.95},
-    {"entity_type": "Medication", "values": {"name": "Amlodipine", "dose": "5 mg",
-     "frequency": "once daily"},
+    {"entity_type": "Medication", "values": {"name": "Amlodipine"},
+     "excerpt": "Amlodipine 5 mg once daily", "page": 1, "confidence": 0.9},
+    {"entity_type": "MedicationPrescription", "values": {"dose": "5 mg", "frequency": "once daily"},
      "excerpt": "Amlodipine 5 mg once daily", "page": 1, "confidence": 0.9},
 ]}
 
@@ -62,9 +63,9 @@ def test_T6_1_creates_unverified_candidates_with_relationship(ctx):
 
     assert run.status == "completed"
     rows = db.query(FactCandidate).filter_by(document_id=doc.id).all()
-    assert len(rows) == 2
+    assert len(rows) == 3
     assert all(r.status == "unverified" for r in rows)
-    assert {r.relationship for r in rows} == {"hasAllergy", "hasMedication"}
+    assert {r.relationship for r in rows} == {"hasAllergy", "prescribesMedication", "hasPrescription"}
 
 
 def test_T6_2_excerpt_matches_source(ctx):
@@ -100,10 +101,9 @@ def test_T6_4_invalid_json_fails_and_saves_nothing(ctx):
 def test_T6_5_unknown_type_is_needs_amendment(ctx):
     db, res, user, onto = ctx
     doc = make_doc(db, res, user, SOURCE)
-    reply = {"facts": [{"entity_type": "SensorySupportNeed",
-                        "values": {"sensoryType": "hearing"}}]}
+    reply = {"facts": [{"entity_type": "SensorySupportNeed", "values": {"sensoryType": "hearing"},
+                        "excerpt": "hearing loss", "confidence": 0.8}]}
     run_extraction(db, doc, fake(reply), "test-model", onto)
-
     row = db.query(FactCandidate).filter_by(document_id=doc.id).one()
     assert row.status == "needs_amendment"
     assert "Unknown entity type" in row.reason
@@ -112,9 +112,9 @@ def test_T6_5_unknown_type_is_needs_amendment(ctx):
 def test_T6_5b_known_type_missing_required_is_rejected(ctx):
     db, res, user, onto = ctx
     doc = make_doc(db, res, user, SOURCE)
-    reply = {"facts": [{"entity_type": "Medication", "values": {"dose": "5 mg"}}]}
+    reply = {"facts": [{"entity_type": "Medication", "values": {"form": "tablet"},
+                        "excerpt": "tablet", "confidence": 0.8}]}
     run_extraction(db, doc, fake(reply), "test-model", onto)
-
     row = db.query(FactCandidate).filter_by(document_id=doc.id).one()
     assert row.status == "rejected"
     assert "name" in row.reason
@@ -124,11 +124,16 @@ def test_T6_5d_new_field_on_known_type_is_needs_amendment(ctx):
     db, res, user, onto = ctx
     doc = make_doc(db, res, user, SOURCE)
     reply = {"facts": [{"entity_type": "Allergy",
-                        "values": {"substance": "Penicillin", "nickname": "pen"}}]}
+                        "values": {"substance": "Penicillin", "nickname": "pen"},
+                        "excerpt": "allergic to penicillin", "confidence": 0.8}]}
     run_extraction(db, doc, fake(reply), "test-model", onto)
-
     row = db.query(FactCandidate).filter_by(document_id=doc.id).one()
     assert row.status == "needs_amendment"
+
+
+
+
+
 
 
 def test_T6_6_running_twice_creates_no_duplicates(ctx):
@@ -138,19 +143,18 @@ def test_T6_6_running_twice_creates_no_duplicates(ctx):
     first = run_extraction(db, doc, fake(GOOD_REPLY), "test-model", onto)
     second = run_extraction(db, doc, fake(GOOD_REPLY), "test-model", onto)
 
-    assert first.candidates_found == 2
+    assert first.candidates_found == 3
     assert second.candidates_found == 0
-    assert second.skipped_duplicates == 2
-    assert db.query(FactCandidate).filter_by(document_id=doc.id).count() == 2
+    assert second.skipped_duplicates == 3
+    assert db.query(FactCandidate).filter_by(document_id=doc.id).count() == 3
 
 
 def test_T6_10_suggested_type_stored_but_does_not_change_status(ctx):
     db, res, user, onto = ctx
     doc = make_doc(db, res, user, SOURCE)
     reply = {"facts": [{"entity_type": "Other", "values": {"text": "Reading books"},
-                        "suggested_type": "Hobby"}]}
+                        "suggested_type": "Hobby", "excerpt": "Reading books", "confidence": 0.9}]}
     run_extraction(db, doc, fake(reply), "test-model", onto)
-
     row = db.query(FactCandidate).filter_by(document_id=doc.id).one()
     assert row.entity_type == "Other"
     assert row.suggested_type == "Hobby"

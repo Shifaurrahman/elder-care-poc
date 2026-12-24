@@ -1,0 +1,291 @@
+
+{
+  "@context": {
+    "@version": 1.1,
+    "ec": "https://example.org/ontology/eldercare/",
+    "owl": "http://www.w3.org/2002/07/owl#",
+    "rdf": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+    "rdfs": "http://www.w3.org/2000/01/rdf-schema#",
+    "xsd": "http://www.w3.org/2001/XMLSchema#",
+
+    "ontology": "ec:ontology",
+    "version": "owl:versionInfo",
+    "status": "ec:status",
+    "description": "rdfs:comment",
+
+    "entityTypes": {
+      "@id": "ec:entityTypes",
+      "@container": "@set"
+    },
+    "attributes": {
+      "@id": "ec:attributes",
+      "@container": "@set"
+    },
+    "requiredFields": {
+      "@id": "ec:requiredFields",
+      "@container": "@set"
+    },
+    "relationshipTypes": {
+      "@id": "ec:relationshipTypes",
+      "@container": "@set"
+    },
+    "source": {
+      "@id": "ec:source",
+      "@type": "@id"
+    },
+    "target": {
+      "@id": "ec:target",
+      "@type": "@id"
+    },
+    "extends": {
+      "@id": "rdfs:subClassOf",
+      "@type": "@id"
+    },
+    "temporal": "ec:temporal",
+    "abstract": "ec:abstract",
+    "name": "rdfs:label",
+    "domain": {
+      "@id": "rdfs:domain",
+      "@type": "@id"
+    },
+    "range": {
+      "@id": "rdfs:range",
+      "@type": "@id"
+    }
+  },
+
+  "@id": "ec:elderly-care-core",
+  "@type": "owl:Ontology",
+  "name": "Elderly Care Core Ontology",
+  "version": "1.0.0",
+  "status": "draft",
+  "description": "Sample subset of the Core Elderly Care Ontology.",
+
+  "entityTypes": [
+    {
+      "@id": "ec:Entity",
+      "@type": "owl:Class",
+      "abstract": true,
+      "attributes": [
+        {
+          "@id": "ec:id",
+          "@type": "owl:DatatypeProperty",
+          "range": "xsd:string"
+        },
+        {
+          "@id": "ec:organisationId",
+          "@type": "owl:DatatypeProperty",
+          "range": "xsd:string"
+        },
+        {
+          "@id": "ec:createdAt",
+          "@type": "owl:DatatypeProperty",
+          "range": "xsd:dateTime"
+        }
+      ]
+    },
+    {
+      "@id": "ec:Person",
+      "@type": "owl:Class",
+      "extends": "ec:Entity",
+      "attributes": [
+        {
+          "@id": "ec:firstName",
+          "@type": "owl:DatatypeProperty",
+          "range": "xsd:string"
+        },
+        {
+          "@id": "ec:lastName",
+          "@type": "owl:DatatypeProperty",
+          "range": "xsd:string"
+        },
+        {
+          "@id": "ec:dateOfBirth",
+          "@type": "owl:DatatypeProperty",
+          "range": "xsd:date"
+        },
+        {
+          "@id": "ec:contactDetails",
+          "@type": "owl:DatatypeProperty",
+          "range": "rdf:JSON"
+        }
+      ]
+    },
+    {
+      "@id": "ec:Resident",
+      "@type": "owl:Class",
+      "extends": "ec:Person",
+      "description": "Central entity representing an elderly care receiver",
+      "attributes": [
+        {
+          "@id": "ec:residentId",
+          "@type": "owl:DatatypeProperty",
+          "range": "xsd:string"
+        },
+        {
+          "@id": "ec:preferredName",
+          "@type": "owl:DatatypeProperty",
+          "range": "xsd:string"
+        },
+        {
+          "@id": "ec:personalHistory",
+          "@type": "owl:DatatypeProperty",
+          "range": "xsd:string"
+        },
+        {
+          "@id": "ec:admissionDate",
+          "@type": "owl:DatatypeProperty",
+          "range": "xsd:date"
+        },
+        {
+          "@id": "ec:communicationNeeds",
+          "@type": "owl:DatatypeProperty",
+          "range": "xsd:string"
+        },
+        {
+          "@id": "ec:status",
+          "@type": "owl:DatatypeProperty",
+          "range": "xsd:string"
+        }
+      ]
+    },
+    {
+      "@id": "ec:Allergy",
+      "@type": "owl:Class",
+      "extends": "ec:Entity",
+      "temporal": true,
+      "description": "A stated allergy to a substance",
+      "attributes": [
+        {
+          "@id": "ec:substance",
+          "@type": "owl:DatatypeProperty",
+          "range": "xsd:string"
+        },
+        {
+          "@id": "ec:reaction",
+          "@type": "owl:DatatypeProperty",
+          "range": "xsd:string"
+        },
+        {
+          "@id": "ec:severity",
+          "@type": "owl:DatatypeProperty",
+          "range": "xsd:string"
+        },
+        {
+          "@id": "ec:verificationStatus",
+          "@type": "owl:DatatypeProperty",
+          "range": "xsd:string"
+        }
+      ]
+    },
+    {
+      "@id": "ec:Medication",
+      "@type": "owl:Class",
+      "extends": "ec:Entity",
+      "description": "A named medicine",
+      "attributes": [
+        {
+          "@id": "ec:medicationName",
+          "@type": "owl:DatatypeProperty",
+          "range": "xsd:string"
+        },
+        {
+          "@id": "ec:medicationCode",
+          "@type": "owl:DatatypeProperty",
+          "range": "xsd:string"
+        },
+        {
+          "@id": "ec:form",
+          "@type": "owl:DatatypeProperty",
+          "range": "xsd:string"
+        },
+        {
+          "@id": "ec:strength",
+          "@type": "owl:DatatypeProperty",
+          "range": "xsd:string"
+        }
+      ]
+    },
+    {
+      "@id": "ec:MedicationPrescription",
+      "@type": "owl:Class",
+      "extends": "ec:Entity",
+      "temporal": true,
+      "description": "A dose and frequency of a medicine for a resident",
+      "attributes": [
+        {
+          "@id": "ec:dose",
+          "@type": "owl:DatatypeProperty",
+          "range": "xsd:string"
+        },
+        {
+          "@id": "ec:frequency",
+          "@type": "owl:DatatypeProperty",
+          "range": "xsd:string"
+        },
+        {
+          "@id": "ec:route",
+          "@type": "owl:DatatypeProperty",
+          "range": "xsd:string"
+        },
+        {
+          "@id": "ec:instructions",
+          "@type": "owl:DatatypeProperty",
+          "range": "xsd:string"
+        },
+        {
+          "@id": "ec:startDate",
+          "@type": "owl:DatatypeProperty",
+          "range": "xsd:dateTime"
+        },
+        {
+          "@id": "ec:endDate",
+          "@type": "owl:DatatypeProperty",
+          "range": "xsd:dateTime"
+        },
+        {
+          "@id": "ec:prescriptionStatus",
+          "@type": "owl:DatatypeProperty",
+          "range": "xsd:string"
+        }
+      ]
+    }
+  ],
+
+  "relationshipTypes": [
+    {
+      "@id": "ec:hasAllergy",
+      "@type": "owl:ObjectProperty",
+      "source": "ec:Resident",
+      "target": "ec:Allergy",
+      "temporal": true
+    },
+    {
+      "@id": "ec:hasPrescription",
+      "@type": "owl:ObjectProperty",
+      "source": "ec:Resident",
+      "target": "ec:MedicationPrescription",
+      "temporal": true
+    },
+    {
+      "@id": "ec:prescribesMedication",
+      "@type": "owl:ObjectProperty",
+      "source": "ec:MedicationPrescription",
+      "target": "ec:Medication"
+    }
+  ],
+
+  "requiredFields": {
+    "Person": [
+      "firstName",
+      "lastName",
+      "dateOfBirth"
+    ],
+    "Medication": [
+      "name"
+    ],
+    "Allergy": [
+      "substance"
+    ]
+  }
+}

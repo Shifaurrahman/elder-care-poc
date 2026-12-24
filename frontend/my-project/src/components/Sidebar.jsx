@@ -1,6 +1,7 @@
 const navItems = [
   { label: 'Dashboard', key: 'dashboard', enabled: true },
   { label: 'Resident 360° & Care', key: 'resident', enabled: true, badge: 'P1' },
+  { label: 'Ontology & Amendments', key: 'ontology', enabled: true, badge: 'P2' },
   { label: 'Knowledge Graph', key: 'graph', enabled: false, badge: 'Core' },
   { label: 'AI Skills & Governance', key: 'skills', enabled: false, badge: 'P2' },
   { label: 'Predictive Intelligence', key: 'predictive', enabled: false, badge: 'P3' },

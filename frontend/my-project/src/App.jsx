@@ -3,6 +3,7 @@ import { api } from './api.js'
 import LoginPage from './pages/LoginPage.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import Resident360 from './pages/Resident360.jsx'
+import OntologyPage from './pages/OntologyPage.jsx'
 import Sidebar from './components/Sidebar.jsx'
 
 export default function App() {
@@ -115,6 +116,8 @@ export default function App() {
           permissions={permissions}
         />
       )}
+
+      {page === 'ontology' && <OntologyPage permissions={permissions} />}
     </div>
   )
 }

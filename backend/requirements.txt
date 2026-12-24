@@ -11,3 +11,5 @@ anthropic
 python-dotenv
 neo4j
 pytest
+rdflib
+neo4j
