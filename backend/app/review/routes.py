@@ -68,3 +68,12 @@ def edit(candidate_id: int, data: EditIn, user=Depends(require_permission("revie
     except ReviewError as e:
         _fail(e)
     return {"id": c.id, "status": c.status, "values": json.loads(c.values_json)}
+
+
+@router.post("/{candidate_id}/write-graph")
+def write_graph(candidate_id: int, user=Depends(require_permission("review_facts")),
+                db=Depends(get_db)):
+    try:
+        return svc.retry_graph_write(db, candidate_id, user)
+    except ReviewError as e:
+        _fail(e)

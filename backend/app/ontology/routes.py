@@ -75,6 +75,8 @@ def get_active(user=Depends(get_current_user), db=Depends(get_db)):
         "status": onto["ontology"].get("status", "unknown"),
         "entityTypes": list(onto["entityTypes"].keys()),
         "storableTypes": storable,
+        "typeRules": onto.get("typeRules", []),
+        "valueVocabulary": onto.get("valueVocabulary", []),
     }
 
 

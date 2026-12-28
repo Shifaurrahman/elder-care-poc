@@ -5,6 +5,7 @@ import Dashboard from './pages/Dashboard.jsx'
 import Resident360 from './pages/Resident360.jsx'
 import OntologyPage from './pages/OntologyPage.jsx'
 import Sidebar from './components/Sidebar.jsx'
+import KnowledgeGraphPage from './pages/KnowledgeGraphPage.jsx'
 
 export default function App() {
   const [user, setUser] = useState(() => {
@@ -118,6 +119,8 @@ export default function App() {
       )}
 
       {page === 'ontology' && <OntologyPage permissions={permissions} />}
+
+      {page === 'graph' && <KnowledgeGraphPage residents={residents} permissions={permissions} />}
     </div>
   )
 }

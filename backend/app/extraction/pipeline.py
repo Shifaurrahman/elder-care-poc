@@ -51,12 +51,14 @@ def parse_model_output(raw: str) -> list[dict]:
     return data["facts"]
 
 
-def content_hash(document_id: int, entity_type: str, values: dict, excerpt: str | None = None) -> str:
+def content_hash(document_id: int, entity_type: str, values: dict,
+                 excerpt: str | None = None, subject: str | None = None) -> str:
     payload = json.dumps(
         {
             "doc": document_id,
             "type": entity_type,
             "values": values,
+            "subject": _normalise(subject) if subject else None,
             "excerpt": _normalise(excerpt) if excerpt else None,
         },
         sort_keys=True, ensure_ascii=False,
@@ -87,8 +89,10 @@ def _save_candidate(db, document, run_id, item, ontology, source_text) -> bool:
     values = item["values"]
     excerpt = _clean_text(item.get("excerpt"))
     confidence = _to_float(item.get("confidence"))
+    subject = _clean_text(item.get("subject"))
+    effective_date = _clean_text(item.get("effective_date"))
 
-    digest = content_hash(document.id, entity_type, values, excerpt)
+    digest = content_hash(document.id, entity_type, values, excerpt, subject)
     exists = (
         db.query(FactCandidate.id)
         .filter(FactCandidate.document_id == document.id,
@@ -123,6 +127,8 @@ def _save_candidate(db, document, run_id, item, ontology, source_text) -> bool:
         content_hash=digest,
         ontology_version=ontology["ontology"]["version"],
         suggested_type=_clean_text(item.get("suggested_type")) if entity_type == "Other" else None,
+        subject_key=subject,
+        effective_date=effective_date,
     ))
     return True
 

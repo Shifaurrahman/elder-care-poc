@@ -14,3 +14,4 @@ class Document(Base):
     extracted_text = Column(Text, nullable=True)
     uploaded_by = Column(Integer, ForeignKey("users.id"), nullable=False)
     uploaded_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    document_date = Column(String, nullable=True)

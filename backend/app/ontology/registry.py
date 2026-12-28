@@ -147,3 +147,16 @@ def validate_relationship(ontology: dict, name: str, source: str, target: str) -
                 return [f"{name} must go from {rel['source']} to {rel['target']}"]
             return []
     return [f"Unknown relationship type: {name}"]
+
+
+def type_rule(ontology: dict, term: str) -> dict | None:
+    """The rule for a term (for example Age or Occupation), or None if no rule applies."""
+    for rule in ontology.get("typeRules", []):
+        if rule["term"] == term:
+            return rule
+    return None
+
+
+def value_vocabulary(ontology: dict) -> list[str]:
+    """The allowed field value types, read from the ontology file."""
+    return [v["term"] for v in ontology.get("valueVocabulary", [])]

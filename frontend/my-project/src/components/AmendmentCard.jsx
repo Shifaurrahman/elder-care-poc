@@ -7,17 +7,6 @@ const STATUS_STYLE = {
   rejected: 'bg-red-100 text-red-700',
 }
 
-const NOT_A_TYPE = {
-  Age: 'Age is calculated from the date of birth. It is not stored as a type.',
-}
-
-const POLICY_OVERRIDE = {
-  Occupation: 'The Core ontology excludes occupations from personal information.',
-}
-
-const FIELD_TYPES = ['string', 'text', 'date', 'datetime', 'integer', 'decimal',
-  'boolean', 'object', 'uuid', 'CodeableConcept', 'Quantity']
-
 function formatAttributes(attrs) {
   return Object.entries(attrs || {}).map(([name, type]) => `${name}: ${type}`).join('\n')
 }
@@ -32,12 +21,15 @@ function parseAttributes(text) {
   return out
 }
 
-export default function AmendmentCard({ a, perms, onDone, onError }) {
+export default function AmendmentCard({ a, perms, typeRules = [], fieldTypes = [], onDone, onError }) {
   const isField = a.change.kind === 'add_field'
   const pending = a.status === 'pending'
   const canDecide = pending && perms.approve_amendment
-  const blocked = !isField && NOT_A_TYPE[a.suggested_type]
-  const needsOverride = !isField && !!POLICY_OVERRIDE[a.suggested_type]
+
+  const rule = typeRules.find((r) => r.term === a.suggested_type)
+  const blocked = !isField && rule?.mode === 'blocked' ? rule.reason : null
+  const needsOverride = !isField && rule?.mode === 'override'
+  const policyText = rule?.mode === 'override' ? rule.reason : ''
 
   const [entityName, setEntityName] = useState(a.entity_name)
   const [relationship, setRelationship] = useState(a.relationship_name)
@@ -45,7 +37,7 @@ export default function AmendmentCard({ a, perms, onDone, onError }) {
   const [attrText, setAttrText] = useState(formatAttributes(a.change.attributes))
   const [requiredText, setRequiredText] = useState('')
   const [fieldName, setFieldName] = useState(a.change.field || '')
-  const [fieldType, setFieldType] = useState(a.change.type || 'string')
+  const [fieldType, setFieldType] = useState(a.change.type || fieldTypes[0] || 'string')
   const [override, setOverride] = useState(false)
   const [evidence, setEvidence] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -125,7 +117,7 @@ export default function AmendmentCard({ a, perms, onDone, onError }) {
         <p className="text-xs text-red-600">Not a type: {blocked} Reject this proposal.</p>
       )}
       {pending && needsOverride && (
-        <p className="text-xs text-amber-700">Policy: {POLICY_OVERRIDE[a.suggested_type]}</p>
+        <p className="text-xs text-amber-700">Policy: {policyText}</p>
       )}
 
       {canDecide && isField && (
@@ -145,7 +137,7 @@ export default function AmendmentCard({ a, perms, onDone, onError }) {
               onChange={(e) => setFieldType(e.target.value)}
               className="mt-1 w-full border rounded px-3 py-1.5 bg-white"
             >
-              {FIELD_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+              {fieldTypes.map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
           </label>
         </div>
