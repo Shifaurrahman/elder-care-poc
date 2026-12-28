@@ -1,6 +1,8 @@
 from dotenv import load_dotenv
 load_dotenv()
 
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -17,13 +19,22 @@ from app.extraction import models as extraction_models  # noqa: registers the ta
 from app.extraction.routes import router as extraction_router
 from app.review import models as review_models  # noqa: registers the table
 from app.review.routes import router as review_router
+from app.graph.client import close_driver, init_driver
+from app.graph.routes import router as graph_router
 
-Base.metadata.create_all(bind=engine)
 
-# Stops startup with a clear error if the active ontology file is missing or invalid
-register_active_version()
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    try:
+        init_driver()
+    except Exception as e:
+        # The app still starts if Neo4j is down. Approvals will be retried later.
+        print(f"Neo4j not available at startup: {e}")
+    yield
+    close_driver()
 
-app = FastAPI()
+
+app = FastAPI(lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -36,9 +47,15 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+Base.metadata.create_all(bind=engine)
+
+# Stops startup with a clear error if the active ontology file is missing or invalid
+register_active_version()
+
 app.include_router(auth_router)
 app.include_router(residents_router)
 app.include_router(documents_router)
 app.include_router(ontology_router)
 app.include_router(extraction_router)
 app.include_router(review_router)
+app.include_router(graph_router)

@@ -13,7 +13,65 @@
       "rdfs:label": "Elder Care Core Ontology (sample subset)",
       "owl:versionInfo": "1.2.0",
       "ec:status": "approved",
-      "rdfs:comment": "Sample subset of the Core Elderly Care Ontology v1.0.0: Resident, Allergy, Medication, MedicationPrescription."
+      "rdfs:comment": "Sample subset of the Core Elderly Care Ontology v1.0.0: Resident, Allergy, Medication, MedicationPrescription.",
+      "ec:typeRule": [
+        {
+          "ec:term": "Age",
+          "ec:mode": "blocked",
+          "rdfs:comment": "Age is calculated from the date of birth. It is not stored as a type."
+        },
+        {
+          "ec:term": "Occupation",
+          "ec:mode": "override",
+          "rdfs:comment": "The Core ontology excludes occupations from personal information."
+        }
+      ],
+      "ec:valueVocabulary": [
+        {
+          "ec:term": "string",
+          "rdfs:comment": "Free text, short"
+        },
+        {
+          "ec:term": "text",
+          "rdfs:comment": "Free text, long"
+        },
+        {
+          "ec:term": "date",
+          "rdfs:comment": "Calendar date"
+        },
+        {
+          "ec:term": "datetime",
+          "rdfs:comment": "Date and time"
+        },
+        {
+          "ec:term": "integer",
+          "rdfs:comment": "Whole number"
+        },
+        {
+          "ec:term": "decimal",
+          "rdfs:comment": "Number with decimals"
+        },
+        {
+          "ec:term": "boolean",
+          "rdfs:comment": "True or false"
+        },
+        {
+          "ec:term": "object",
+          "rdfs:comment": "Structured object"
+        },
+        {
+          "ec:term": "uuid",
+          "rdfs:comment": "Unique identifier"
+        },
+        {
+          "ec:term": "CodeableConcept",
+          "rdfs:comment": "Coded clinical concept"
+        },
+        {
+          "ec:term": "Quantity",
+          "rdfs:comment": "Value with unit, for example 5 mg"
+        }
+      ]
     },
     {
       "@id": "ec:Entity",
@@ -215,7 +273,8 @@
         "@id": "ec:Allergy"
       },
       "ec:valueType": "CodeableConcept",
-      "ec:required": true
+      "ec:required": true,
+      "ec:graphKey": true
     },
     {
       "@id": "ec:Allergy.reaction",
@@ -288,7 +347,8 @@
       "rdfs:domain": {
         "@id": "ec:MedicationPrescription"
       },
-      "ec:valueType": "Quantity"
+      "ec:valueType": "Quantity",
+      "ec:required": true
     },
     {
       "@id": "ec:MedicationPrescription.frequency",
@@ -351,7 +411,8 @@
       "rdfs:domain": {
         "@id": "ec:Hobby"
       },
-      "ec:valueType": "string"
+      "ec:valueType": "string",
+      "ec:required": true
     },
     {
       "@id": "ec:Appointment.text",
@@ -360,7 +421,8 @@
       "rdfs:domain": {
         "@id": "ec:Appointment"
       },
-      "ec:valueType": "string"
+      "ec:valueType": "string",
+      "ec:required": true
     },
     {
       "@id": "ec:hasAllergy",

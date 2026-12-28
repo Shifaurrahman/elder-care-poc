@@ -9,24 +9,12 @@ from app.extraction.pipeline import content_hash, run_extraction
 from app.ontology.jsonld import to_jsonld
 from app.ontology.registry import (
     ONTOLOGY_DIR, OntologyError, active_version, load_ontology, ontology_file,
-    relationship_for, resolve_attributes, validate_entity,
+    relationship_for, resolve_attributes, type_rule, value_vocabulary, validate_entity,
 )
 from app.review.models import ReviewLog
 from .models import ActiveOntology, AmendmentEvidence, OntologyAmendment, OntologyVersion
 
-# Never a type. Cannot be approved by anyone.
-NOT_A_TYPE = {
-    "Age": "Age is calculated from the date of birth (Ticket 8b). It is not stored as a type.",
-}
-
-# Excluded by policy. A care manager may approve only with an explicit override.
-POLICY_OVERRIDE = {
-    "Occupation": "The Core ontology excludes occupations from personal information.",
-}
-
 OPEN_STATUSES = ("needs_amendment", "amendment_accepted")
-ALLOWED_FIELD_TYPES = ["string", "text", "date", "datetime", "integer", "decimal",
-                       "boolean", "object", "uuid", "CodeableConcept", "Quantity"]
 FIELD_NAME = re.compile(r"[a-z][A-Za-z0-9]*")
 RELATIONSHIP_NAME = re.compile(r"[A-Za-z][A-Za-z0-9]*")
 
@@ -262,8 +250,21 @@ def _type_change(amendment, base, change, overrides, active):
     data["relationshipTypes"].append(
         {"name": relationship, "source": "Resident", "target": entity_name, "temporal": True}
     )
-    if required:
-        data.setdefault("requiredFields", {})[entity_name] = required
+
+    # The first field is the fact's value (used for the graph). It must be required,
+    # otherwise the type cannot be mapped to the graph.
+    value_field = next(iter(attributes))
+    if value_field not in required:
+        required = [value_field] + [r for r in required if r != value_field]
+    data.setdefault("requiredFields", {})[entity_name] = required
+
+    # Mark the required flag on the attribute itself, so the ontology file carries it.
+    for name, rule in attributes.items():
+        data["entityTypes"][entity_name]["attributes"][name] = {
+            "type": rule if isinstance(rule, str) else rule.get("type", "string"),
+            "required": name in required,
+        }
+
     return data, entity_name, relationship
 
 
@@ -282,8 +283,9 @@ def _field_change(amendment, base, change, overrides):
         )
     if field in resolve_attributes(base, target):
         raise AmendmentError(422, f"{target} already has a field '{field}'")
-    if ftype not in ALLOWED_FIELD_TYPES:
-        raise AmendmentError(422, f"Type must be one of: {', '.join(ALLOWED_FIELD_TYPES)}")
+    allowed = value_vocabulary(base)
+    if ftype not in allowed:
+        raise AmendmentError(422, f"Type must be one of: {', '.join(allowed)}")
 
     data = copy.deepcopy(base)
     data["entityTypes"][target].setdefault("attributes", {})[field] = ftype
@@ -326,32 +328,30 @@ def approve(db, amendment: OntologyAmendment, user, overrides: dict | None = Non
     change = json.loads(amendment.change_json)
     is_field = change.get("kind") == "add_field"
 
+    active = current_version(db)
+    base = load_ontology(active, directory)
+
     if not is_field:
-        if amendment.suggested_type in NOT_A_TYPE:
-            raise AmendmentError(422, NOT_A_TYPE[amendment.suggested_type])
-        if amendment.suggested_type in POLICY_OVERRIDE and not overrides.get("policy_override"):
+        rule = type_rule(base, amendment.suggested_type)
+        if rule and rule["mode"] == "blocked":
+            raise AmendmentError(422, rule["reason"])
+        if rule and rule["mode"] == "override" and not overrides.get("policy_override"):
             raise AmendmentError(
-                422,
-                f"{POLICY_OVERRIDE[amendment.suggested_type]} Tick 'override' to approve anyway.",
+                422, f"{rule['reason']} Tick 'override' to approve anyway.",
             )
 
-    active = current_version(db)
-
-    # Block only if an approved version is NEWER than the active one.
-    # Compare by number, not text, so 1.10.0 > 1.9.0.
-    newer_waiting = [
+    unactivated_newer = [
         v for v in db.query(OntologyVersion).filter(OntologyVersion.status == "approved").all()
         if _version_key(v.version) > _version_key(active)
     ]
-    if newer_waiting:
-        newest = max(newer_waiting, key=lambda v: _version_key(v.version))
+    if unactivated_newer:
+        newest = max(unactivated_newer, key=lambda v: _version_key(v.version))
         raise AmendmentError(
             409,
             f"Version {newest.version} is approved but not active. "
             "Activate it before approving another change.",
         )
 
-    base = load_ontology(active, directory)
     if is_field:
         data, entity_name, relationship = _field_change(amendment, base, change, overrides)
     else:
@@ -393,7 +393,7 @@ def activate(db, version: str, user, directory=ONTOLOGY_DIR) -> int:
         db.add(row)
     row.version = version
     row.activated_by = user_id
-    row.activated_at = datetime.utcnow()
+    row.activated_at = _now()
 
     # Every version other than the active one becomes superseded or stays approved.
     for v in db.query(OntologyVersion).all():

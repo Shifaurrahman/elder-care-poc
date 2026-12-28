@@ -29,6 +29,13 @@ def _local(ref) -> str:
     return ref.split(":", 1)[1] if ":" in ref else ref
 
 
+def _local_term(text) -> str:
+    """'Age' or 'ec:Age' -> 'Age'."""
+    if not isinstance(text, str) or not text:
+        raise JsonLdError("term is missing ec:term")
+    return text.split(":", 1)[1] if ":" in text else text
+
+
 def read_jsonld(path: Path) -> dict:
     """Read a JSON-LD ontology and return the internal model the app uses."""
     try:
@@ -74,6 +81,7 @@ def read_jsonld(path: Path) -> dict:
             rule = {
                 "type": node.get("ec:valueType", "any"),
                 "required": bool(node.get("ec:required")),
+                "graphKey": bool(node.get("ec:graphKey")),
             }
             attributes.append((_local(node.get("rdfs:domain")), label, rule))
 
@@ -95,6 +103,28 @@ def read_jsonld(path: Path) -> dict:
         if rule["required"]:
             required_fields.setdefault(domain, []).append(name)
 
+    type_rules = []
+    for r in _as_list(header.get("ec:typeRule")):
+        if not isinstance(r, dict):
+            raise JsonLdError("type rule must be an object")
+        mode = r.get("ec:mode")
+        if mode not in ("blocked", "override"):
+            raise JsonLdError(f"type rule for '{r.get('ec:term')}' has invalid mode {mode!r}")
+        type_rules.append({
+            "term": _local_term(r.get("ec:term")),
+            "mode": mode,
+            "reason": r.get("rdfs:comment", ""),
+        })
+
+    vocabulary = []
+    for v in _as_list(header.get("ec:valueVocabulary")):
+        if not isinstance(v, dict):
+            raise JsonLdError("value vocabulary entry must be an object")
+        vocabulary.append({
+            "term": _local_term(v.get("ec:term")),
+            "reason": v.get("rdfs:comment", ""),
+        })
+
     return {
         "ontology": {
             "id": header.get("@id", ""),
@@ -106,6 +136,8 @@ def read_jsonld(path: Path) -> dict:
         "entityTypes": classes,
         "relationshipTypes": relations,
         "requiredFields": required_fields,
+        "typeRules": type_rules,
+        "valueVocabulary": vocabulary,
     }
 
 
@@ -124,6 +156,16 @@ def to_jsonld(onto: dict) -> dict:
     }
     if meta.get("description"):
         header["rdfs:comment"] = meta["description"]
+    if onto.get("typeRules"):
+        header["ec:typeRule"] = [
+            {"ec:term": r["term"], "ec:mode": r["mode"], "rdfs:comment": r.get("reason", "")}
+            for r in onto["typeRules"]
+        ]
+    if onto.get("valueVocabulary"):
+        header["ec:valueVocabulary"] = [
+            {"ec:term": v["term"], "rdfs:comment": v.get("reason", "")}
+            for v in onto["valueVocabulary"]
+        ]
     graph.append(header)
 
     for name, spec in onto["entityTypes"].items():
@@ -141,9 +183,11 @@ def to_jsonld(onto: dict) -> dict:
     for name, spec in onto["entityTypes"].items():
         for attr, rule in spec.get("attributes", {}).items():
             if isinstance(rule, str):
-                value_type, is_required = rule, False
+                value_type, is_required, is_key = rule, False, False
             else:
-                value_type, is_required = rule.get("type", "any"), bool(rule.get("required"))
+                value_type = rule.get("type", "any")
+                is_required = bool(rule.get("required"))
+                is_key = bool(rule.get("graphKey"))
             is_required = is_required or attr in required.get(name, [])
             node = {
                 "@id": f"ec:{name}.{attr}",
@@ -154,6 +198,8 @@ def to_jsonld(onto: dict) -> dict:
             }
             if is_required:
                 node["ec:required"] = True
+            if is_key:
+                node["ec:graphKey"] = True
             graph.append(node)
 
     for rel in onto["relationshipTypes"]:

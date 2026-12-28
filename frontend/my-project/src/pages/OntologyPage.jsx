@@ -140,28 +140,27 @@ export default function OntologyPage({ permissions }) {
 
       {/* Active version */}
       <section className="bg-white rounded-xl shadow p-5 space-y-2">
-      <h3 className="font-semibold">Active version</h3>
-      <p className="text-sm">
-          <span className="text-slate-500">Version:</span>{" "}
+        <h3 className="font-semibold">Active version</h3>
+        <p className="text-sm">
+          <span className="text-slate-500">Version:</span>{' '}
           <span className="font-medium">{active?.version}</span>
           <span className="text-slate-500"> · Status: </span>
           {active?.status}
-      </p>
-      <p className="text-xs text-slate-500">
-        Types: {active?.entityTypes?.join(', ')}
-      </p>
+        </p>
+        <p className="text-xs text-slate-500">
+          Types: {active?.entityTypes?.join(', ')}
+        </p>
 
-      {permissions.activate_ontology && (
+        {permissions.activate_ontology && (
           <button
-          onClick={applyWaiting}
-          disabled={busy}
-          className="border text-sm px-3 py-1.5 rounded hover:bg-slate-50 disabled:opacity-50"
+            onClick={applyWaiting}
+            disabled={busy}
+            className="border text-sm px-3 py-1.5 rounded hover:bg-slate-50 disabled:opacity-50"
           >
-          Apply to waiting facts
+            Apply to waiting facts
           </button>
-      )}
+        )}
       </section>
-
 
       {/* Versions */}
       <section className="bg-white rounded-xl shadow overflow-hidden">
@@ -225,6 +224,8 @@ export default function OntologyPage({ permissions }) {
               key={a.id}
               a={a}
               perms={permissions}
+              typeRules={active?.typeRules || []}
+              fieldTypes={(active?.valueVocabulary || []).map((v) => v.term)}
               onDone={done}
               onError={fail}
             />

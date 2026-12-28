@@ -11,8 +11,16 @@ const STATUS_STYLE = {
   written: 'bg-slate-200 text-slate-700',
 }
 
-const FILTERS = ['unverified', 'needs_review', 'needs_amendment', 'amendment_accepted', 'approved', 'rejected', 'all']
+const FILTERS = ['unverified', 'needs_review', 'needs_amendment', 'amendment_accepted', 'approved', 'written', 'rejected', 'all']
 const OPEN = ['unverified', 'needs_review', 'needs_amendment', 'amendment_accepted']
+
+// The writer's message when a type has no mapping in the active ontology.
+// Retrying cannot fix this, so the card explains the real next step instead.
+const NOT_IN_ONTOLOGY = /cannot be written to the graph|no value field or predicate/i
+
+function isNotInOntology(message) {
+  return !!message && NOT_IN_ONTOLOGY.test(message)
+}
 
 export default function FactReview({ residentId, canReview, refreshKey }) {
   const [documents, setDocuments] = useState([])
@@ -23,6 +31,10 @@ export default function FactReview({ residentId, canReview, refreshKey }) {
   const [loading, setLoading] = useState(false)
   const [busyId, setBusyId] = useState(null)
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+
+  // Graph write failures, keyed by candidate id. Kept until the write succeeds.
+  const [graphErrors, setGraphErrors] = useState({})
 
   const [editingId, setEditingId] = useState(null)
   const [draft, setDraft] = useState({})
@@ -83,15 +95,40 @@ export default function FactReview({ residentId, canReview, refreshKey }) {
     loadCandidates()
   }
 
+  // Remember or forget a graph failure for one fact
+  function setGraphError(id, message) {
+    setGraphErrors((prev) => {
+      const next = { ...prev }
+      if (message) next[id] = message
+      else delete next[id]
+      return next
+    })
+  }
+
   // Runs one review action. Returns true on success so the caller can close its form.
   async function act(c, path, body) {
     setBusyId(c.id)
     setError('')
+    setNotice('')
     try {
-      await api(`/candidates/${c.id}/${path}`, {
+      const res = await api(`/candidates/${c.id}/${path}`, {
         method: 'POST',
         body: body ? JSON.stringify(body) : undefined,
       })
+
+      // Approve and write-graph both return graph_status.
+      // If the graph write failed, the fact stays approved and the reason is kept on its card.
+      if (res && res.graph_status === 'failed') {
+        setGraphError(c.id, res.graph_error || 'Graph write failed')
+        setNotice(
+          isNotInOntology(res.graph_error)
+            ? 'Approved, but this type is not in the active ontology yet, so it cannot be written to the graph.'
+            : 'Approved, but the graph write failed. You can retry with "Write to graph".'
+        )
+      } else if (res && res.graph_status === 'written') {
+        setGraphError(c.id, null)
+      }
+
       await loadCandidates()
       return true
     } catch (err) {
@@ -175,7 +212,7 @@ export default function FactReview({ residentId, canReview, refreshKey }) {
         <div>
           <h3 className="text-lg font-semibold">Fact review</h3>
           <p className="text-sm text-slate-500">
-            Check each fact against its source quote. Only approved facts go into the knowledge graph.
+            Check each fact against its source quote. Approved facts are written to the knowledge graph.
           </p>
         </div>
         <button
@@ -212,6 +249,7 @@ export default function FactReview({ residentId, canReview, refreshKey }) {
       </div>
 
       {error && <p className="text-red-600 text-sm">{error}</p>}
+      {notice && <p className="text-amber-700 text-sm">{notice}</p>}
       {loading && <p className="text-slate-500 text-sm">Loading facts...</p>}
 
       {!loading && docId && visible.length === 0 && (
@@ -224,6 +262,8 @@ export default function FactReview({ residentId, canReview, refreshKey }) {
           const isChanging = changingId === c.id
           const open = OPEN.includes(c.status)
           const busy = busyId === c.id
+          const graphError = graphErrors[c.id]
+          const notInOntology = isNotInOntology(graphError)
 
           return (
             <div key={c.id} className="border rounded-lg p-4 space-y-2">
@@ -295,6 +335,37 @@ export default function FactReview({ residentId, canReview, refreshKey }) {
               {c.status === 'amendment_accepted' && (
                 <p className="text-xs text-indigo-700">
                   Proposed for the care manager to decide.
+                </p>
+              )}
+
+              {c.status === 'approved' && !graphError && (
+                <p className="text-xs text-teal-700">
+                  Approved. Not yet in the knowledge graph.
+                </p>
+              )}
+
+              {c.status === 'approved' && graphError && notInOntology && (
+                <div className="text-xs bg-amber-50 border border-amber-200 rounded p-2 text-amber-800 space-y-1">
+                  <p className="font-medium">Not in the active ontology yet.</p>
+                  <p>
+                    The {c.entity_type} type is not active, so this fact cannot be written. Propose the type,
+                    have the care manager approve and activate it, then click "Apply to waiting facts".
+                  </p>
+                  <p className="text-amber-700">Retrying will not help until then.</p>
+                </div>
+              )}
+
+              {c.status === 'approved' && graphError && !notInOntology && (
+                <div className="text-xs bg-red-50 border border-red-200 rounded p-2 text-red-800 space-y-1">
+                  <p className="font-medium">Graph write failed.</p>
+                  <p>{graphError}</p>
+                  <p className="text-red-700">Check that Neo4j is running, then retry.</p>
+                </div>
+              )}
+
+              {c.status === 'written' && (
+                <p className="text-xs text-slate-600">
+                  Written to the knowledge graph.
                 </p>
               )}
               {c.status === 'rejected' && c.reason && (
@@ -386,6 +457,19 @@ export default function FactReview({ residentId, canReview, refreshKey }) {
                       Edit
                     </button>
                   )}
+                </div>
+              )}
+
+              {/* Retry only when it can help: not for a type that is not in the active ontology */}
+              {canReview && c.status === 'approved' && !isEditing && !notInOntology && (
+                <div className="flex gap-2 pt-1">
+                  <button
+                    onClick={() => act(c, 'write-graph')}
+                    disabled={busy}
+                    className="bg-slate-700 text-white text-sm px-3 py-1.5 rounded hover:bg-slate-800 disabled:opacity-50"
+                  >
+                    {busy ? 'Writing...' : 'Write to graph'}
+                  </button>
                 </div>
               )}
 

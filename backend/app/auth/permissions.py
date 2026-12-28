@@ -9,6 +9,7 @@ PERMISSIONS = {
     "approve_amendment": {"manager"},
     "activate_ontology": {"manager"},
     "reprocess_documents": {"manager"},
+    "rebuild_graph": {"manager"},
 }
 
 
