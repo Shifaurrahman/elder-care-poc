@@ -5,6 +5,7 @@ from datetime import datetime
 from app.ontology.registry import validate_entity, relationship_for
 from .models import ExtractionRun, FactCandidate
 from .prompt import build_prompt
+from app.extraction.parsing import parse_model_output
 
 
 def _clean_text(value):
@@ -31,26 +32,6 @@ def _to_float(value):
         return None
 
 
-def parse_model_output(raw: str) -> list[dict]:
-    """Turn Claude's reply into a list of fact dicts. Raises ValueError if the shape is wrong."""
-    text = (raw or "").strip()
-    if text.startswith("```"):
-        text = text.strip("`").strip()
-        if text.lower().startswith("json"):
-            text = text[4:].strip()
-
-    data = json.loads(text)  # raises json.JSONDecodeError (a ValueError)
-    if not isinstance(data, dict) or not isinstance(data.get("facts"), list):
-        raise ValueError("Model output must be a JSON object with a 'facts' list")
-
-    for item in data["facts"]:
-        if (not isinstance(item, dict)
-                or not isinstance(item.get("entity_type"), str)
-                or not isinstance(item.get("values"), dict)):
-            raise ValueError("Each fact needs 'entity_type' (text) and 'values' (object)")
-    return data["facts"]
-
-
 def content_hash(document_id: int, entity_type: str, values: dict,
                  excerpt: str | None = None, subject: str | None = None) -> str:
     payload = json.dumps(
@@ -64,7 +45,6 @@ def content_hash(document_id: int, entity_type: str, values: dict,
         sort_keys=True, ensure_ascii=False,
     )
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
-
 
 
 def classify(ontology: dict, entity_type: str, values: dict) -> tuple[str, str | None]:
@@ -169,7 +149,7 @@ def run_extraction(db, document, call_model, model_name, ontology, requested_by=
             return _finish(db, run_id, "completed", 0, 0)
 
         raw = call_model(build_prompt(ontology, source_text))
-        items = parse_model_output(raw)
+        items = parse_model_output(raw)["facts"]
 
         created, skipped = 0, 0
         for item in items:
@@ -184,5 +164,3 @@ def run_extraction(db, document, call_model, model_name, ontology, requested_by=
     except Exception as exc:
         db.rollback()  # discard any candidates from this run
         return _finish(db, run_id, "failed", 0, 0, error=str(exc)[:500])
-
-

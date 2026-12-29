@@ -20,7 +20,8 @@ export default function Resident360({
 }) {
   const [tab, setTab] = useState('documents')
   const [showAdd, setShowAdd] = useState(false)
-  const [refreshKey, setRefreshKey] = useState(0)
+  const [refreshKey, setRefreshKey] = useState(0) // reloads the document list
+  const [factsKey, setFactsKey] = useState(0) // reloads fact review
 
   const resident = residents.find((r) => r.id === selectedId)
 
@@ -44,10 +45,13 @@ export default function Resident360({
 
       {showAdd && permissions.create_resident && (
         <AddResidentForm
+          canCreate={permissions.create_resident}
+          canExtract={permissions.extract_facts}
           onCreated={(created) => {
             setShowAdd(false)
             onResidentCreated(created)
           }}
+          onExtracted={() => setFactsKey((k) => k + 1)}
           onCancel={() => setShowAdd(false)}
         />
       )}
@@ -117,7 +121,10 @@ export default function Resident360({
                   <UploadDocument
                     key={resident.id}
                     residentId={resident.id}
-                    onUploaded={() => setRefreshKey((k) => k + 1)}
+                    onUploaded={() => {
+                      setRefreshKey((k) => k + 1)
+                      setFactsKey((k) => k + 1)
+                    }}
                   />
                 )}
 
@@ -127,6 +134,7 @@ export default function Resident360({
                     residentId={resident.id}
                     refreshKey={refreshKey}
                     canExtract={permissions.extract_facts}
+                    onExtracted={() => setFactsKey((k) => k + 1)}
                   />
                 </section>
               </div>
@@ -137,7 +145,7 @@ export default function Resident360({
                   key={resident.id}
                   residentId={resident.id}
                   canReview={permissions.review_facts}
-                  refreshKey={refreshKey}
+                  refreshKey={factsKey}
                 />
               </div>
             </div>

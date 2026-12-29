@@ -53,6 +53,9 @@ def _rules(ontology: dict) -> list[str]:
         "\"effective_date\" is the date the document gives for this fact, in YYYY-MM-DD form "
         "(for example a line such as 'Date 2026-12-15'). If the document gives no date, use null. "
         "Never use today's date.",
+        "If the text says a medicine was stopped, discontinued or ended, do not return it as a "
+        "Medication or MedicationPrescription. Return that wording as entity_type \"Other\" with "
+        "suggested_type \"Medication history\", so no past medicine is recorded as current.",
         "Return only JSON in the format below. No commentary and no markdown.",
     ]
 
@@ -107,7 +110,7 @@ def build_example(ontology: dict) -> dict:
         "effective_date": None,
     })
     return {"facts": facts}
-    
+
 
 def _catalogue(ontology: dict) -> list[str]:
     lines = []

@@ -11,3 +11,4 @@ class DocumentOut(BaseModel):
     file_type: str
     uploaded_at: datetime
     extracted_text: Optional[str]
+    source_kind: str | None = None

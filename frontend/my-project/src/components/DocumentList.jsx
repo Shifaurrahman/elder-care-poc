@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback } from 'react'
 import { api } from '../api.js'
 
-export default function DocumentList({ residentId, refreshKey, canExtract }) {
+export default function DocumentList({ residentId, refreshKey, canExtract, onExtracted }) {
   const [docs, setDocs] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -42,6 +42,7 @@ export default function DocumentList({ residentId, refreshKey, canExtract }) {
             text: `Found ${run.candidates_found} fact(s), ${run.skipped_duplicates} already seen. Waiting for review.`,
           },
         }))
+        onExtracted?.()
       }
     } catch (err) {
       setStatus((s) => ({ ...s, [doc.id]: { ok: false, text: err.message } }))
@@ -52,7 +53,11 @@ export default function DocumentList({ residentId, refreshKey, canExtract }) {
 
   if (loading) return <p className="text-slate-500">Loading documents...</p>
   if (error) return <p className="text-red-600">{error}</p>
-  if (docs.length === 0) return <p className="text-slate-500">No documents yet.</p>
+
+  // Intake notes are hidden from this table only. FactReview loads its own list.
+  const uploads = docs.filter((d) => d.source_kind !== 'intake')
+
+  if (uploads.length === 0) return <p className="text-slate-500">No documents yet.</p>
 
   const messages = Object.entries(status).filter(([, v]) => v)
 
@@ -69,7 +74,7 @@ export default function DocumentList({ residentId, refreshKey, canExtract }) {
             </tr>
           </thead>
           <tbody>
-            {docs.map((d) => (
+            {uploads.map((d) => (
               <tr key={d.id} className="border-t">
                 <td className="px-4 py-3 font-medium">{d.filename}</td>
                 <td className="px-4 py-3 uppercase">{d.file_type}</td>
