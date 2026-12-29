@@ -15,3 +15,4 @@ class Document(Base):
     uploaded_by = Column(Integer, ForeignKey("users.id"), nullable=False)
     uploaded_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     document_date = Column(String, nullable=True)
+    source_kind = Column(String, nullable=True)   # None = uploaded file, "intake" = typed intake notes

@@ -21,6 +21,7 @@ from app.review import models as review_models  # noqa: registers the table
 from app.review.routes import router as review_router
 from app.graph.client import close_driver, init_driver
 from app.graph.routes import router as graph_router
+from app.residents.intake_routes import router as intake_router
 
 
 @asynccontextmanager
@@ -59,3 +60,4 @@ app.include_router(ontology_router)
 app.include_router(extraction_router)
 app.include_router(review_router)
 app.include_router(graph_router)
+app.include_router(intake_router)
