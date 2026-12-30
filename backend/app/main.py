@@ -22,6 +22,8 @@ from app.review.routes import router as review_router
 from app.graph.client import close_driver, init_driver
 from app.graph.routes import router as graph_router
 from app.residents.intake_routes import router as intake_router
+from app.auth.models import Base, engine
+from app.db_migrate import add_missing_columns
 
 
 @asynccontextmanager
@@ -48,7 +50,11 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Database setup: create missing tables, then add missing columns to existing tables
 Base.metadata.create_all(bind=engine)
+added = add_missing_columns()
+if added:
+    print("DB migration added:", added)
 
 # Stops startup with a clear error if the active ontology file is missing or invalid
 register_active_version()
