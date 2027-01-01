@@ -53,19 +53,35 @@ def _apply_timeline(tx, label_prefix, resident_id, fact_id, predicate, subject_k
             """, fid=fact_id, cid=row["id"], now=now).consume()
 
 
+def _set_provenance(tx, label_prefix, fact_id, entity_type, prov):
+    """Store source details on the Fact node. Runs on new and existing facts (rebuild refreshes them)."""
+    tx.run(f"""
+        MATCH (f:{label_prefix}Fact {{id: $fid}})
+        SET f.entity_type = coalesce($et, f.entity_type),
+            f.excerpt = $excerpt,
+            f.page = $page,
+            f.document_id = $document_id,
+            f.document_name = $document_name,
+            f.document_date = $document_date,
+            f.effective_date = $effective_date,
+            f.source_kind = $source_kind
+    """, fid=fact_id, et=entity_type,
+         excerpt=prov.get("excerpt"), page=prov.get("page"),
+         document_id=prov.get("document_id"), document_name=prov.get("document_name"),
+         document_date=prov.get("document_date"), effective_date=prov.get("effective_date"),
+         source_kind=prov.get("source_kind")).consume()
+
+
 def write_fact(candidate_id: int, resident_id: int, document_id: int, predicate: str,
                value: str, ontology_version: str, subject: str | None = None,
                valid_from: str | None = None, label_prefix: str = "",
                hub_label: str | None = None, resident_name: str | None = None,
-               frequency: str | None = None) -> bool:
+               frequency: str | None = None, entity_type: str | None = None,
+               provenance: dict | None = None) -> bool:
     """
     Write one approved fact in one transaction.
-
-    - valid_from: the date the fact became true (document date). Missing -> approval time.
-    - recorded_at: when the system wrote it.
-    - Same value already current for this subject: no new Fact (G8.20).
-    - Otherwise the subject's timeline is updated by date (G8.6, G8.21, G8.22).
-    - Hub and item are created for display (Resident -> Hub -> Item).
+    Same value already current for this subject: no new Fact, but provenance is refreshed.
+    Otherwise the subject's timeline is updated by date, and the hub and item are created.
     Returns True if a new Fact node was created.
     """
     fact_id = str(candidate_id)
@@ -74,6 +90,8 @@ def write_fact(candidate_id: int, resident_id: int, document_id: int, predicate:
     item_key = subject_key or normalise_subject(value)
     now = _as_iso(valid_from)
     recorded = _now()
+    prov = dict(provenance or {})
+    prov.setdefault("document_id", document_id)
 
     dup_q = f"""
     MATCH (r:{label_prefix}Resident {{resident_id: $resident_id}})-[:HAS_FACT]->(old:{label_prefix}Fact)
@@ -123,30 +141,21 @@ def write_fact(candidate_id: int, resident_id: int, document_id: int, predicate:
     with get_driver().session() as session:
         def work(tx):
             dup = tx.run(
-                dup_q,
-                resident_id=resident_id,
-                fact_id=fact_id,
-                predicate=predicate,
-                subject_key=subject_key,
-                value=value,
+                dup_q, resident_id=resident_id, fact_id=fact_id, predicate=predicate,
+                subject_key=subject_key, value=value,
             ).single()
             if dup is not None:
+                _set_provenance(tx, label_prefix, fact_id, entity_type, prov)
                 return False
 
             created = tx.run(
-                create_q,
-                resident_id=resident_id,
-                resident_name=resident_name,
-                document_id=document_id,
-                fact_id=fact_id,
-                predicate=predicate,
-                value=value,
-                subject_key=subject_key,
-                frequency=frequency,
-                now=now,
-                recorded=recorded,
-                ontology_version=ontology_version,
+                create_q, resident_id=resident_id, resident_name=resident_name,
+                document_id=document_id, fact_id=fact_id, predicate=predicate,
+                value=value, subject_key=subject_key, frequency=frequency,
+                now=now, recorded=recorded, ontology_version=ontology_version,
             ).single()["created"]
+
+            _set_provenance(tx, label_prefix, fact_id, entity_type, prov)
 
             if created and subject_key is not None:
                 _apply_timeline(tx, label_prefix, resident_id, fact_id,
@@ -154,8 +163,7 @@ def write_fact(candidate_id: int, resident_id: int, document_id: int, predicate:
 
             if hub_label:
                 tx.run(hub_q, resident_id=resident_id, hub_label=hub_label,
-                       item_key=item_key, item_name=item_name,
-                       fact_id=fact_id).consume()
+                       item_key=item_key, item_name=item_name, fact_id=fact_id).consume()
             return created
 
         return bool(session.execute_write(work))

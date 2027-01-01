@@ -1,17 +1,22 @@
+
 import { useState, useEffect, useCallback } from 'react'
 import { api } from './api.js'
+
 import LoginPage from './pages/LoginPage.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import Resident360 from './pages/Resident360.jsx'
 import OntologyPage from './pages/OntologyPage.jsx'
-import Sidebar from './components/Sidebar.jsx'
 import KnowledgeGraphPage from './pages/KnowledgeGraphPage.jsx'
+import CarePlanSkillsPage from './pages/CarePlanSkillsPage.jsx'
+
+import Sidebar from './components/Sidebar.jsx'
 
 export default function App() {
   const [user, setUser] = useState(() => {
     const saved = localStorage.getItem('user')
     return saved ? JSON.parse(saved) : null
   })
+
   const [permissions, setPermissions] = useState({})
   const [page, setPage] = useState('dashboard')
   const [residents, setResidents] = useState([])
@@ -20,17 +25,20 @@ export default function App() {
   const [selectedId, setSelectedId] = useState(null)
   const [ontology, setOntology] = useState(null)
 
-  // After login (or page reload), load what this user is allowed to do
+  // Load user permissions
   useEffect(() => {
     if (!user || !localStorage.getItem('token')) return
+
     api('/auth/permissions')
       .then((data) => setPermissions(data))
       .catch(() => handleLogout())
   }, [user])
 
+  // Load residents
   const loadResidents = useCallback(async () => {
     setResidentsLoading(true)
     setResidentsError('')
+
     try {
       const data = await api('/residents')
       setResidents(data)
@@ -46,24 +54,35 @@ export default function App() {
     if (user) loadResidents()
   }, [user, loadResidents])
 
-  // Load the active ontology version for the sidebar
+  // Load active ontology version
   useEffect(() => {
     if (!user) return
+
     api('/ontology/active')
       .then((data) => setOntology(data))
       .catch(() => setOntology(null))
   }, [user])
 
+  // Login
   function handleLogin(data) {
     localStorage.setItem('token', data.access_token)
-    localStorage.setItem('user', JSON.stringify({ name: data.name, role: data.role }))
+    localStorage.setItem(
+      'user',
+      JSON.stringify({
+        name: data.name,
+        role: data.role
+      })
+    )
+
     setPage('dashboard')
     setUser({ name: data.name, role: data.role })
   }
 
+  // Logout
   function handleLogout() {
     localStorage.removeItem('token')
     localStorage.removeItem('user')
+
     setPermissions({})
     setResidents([])
     setSelectedId(null)
@@ -72,11 +91,13 @@ export default function App() {
     setUser(null)
   }
 
+  // Open resident profile
   function handleOpenResident(id) {
     setSelectedId(id)
     setPage('resident')
   }
 
+  // Resident created
   function handleResidentCreated(resident) {
     setSelectedId(resident.id)
     loadResidents()
@@ -88,14 +109,18 @@ export default function App() {
 
   return (
     <div className="flex min-h-screen bg-slate-100">
+
+      {/* Sidebar */}
       <Sidebar
         user={user}
         activePage={page}
         onNavigate={setPage}
         onLogout={handleLogout}
         ontologyVersion={ontology?.version}
+        permissions={permissions}
       />
 
+      {/* Dashboard */}
       {page === 'dashboard' && (
         <Dashboard
           user={user}
@@ -106,6 +131,7 @@ export default function App() {
         />
       )}
 
+      {/* Resident 360 */}
       {page === 'resident' && (
         <Resident360
           residents={residents}
@@ -118,9 +144,26 @@ export default function App() {
         />
       )}
 
-      {page === 'ontology' && <OntologyPage permissions={permissions} />}
+      {/* Ontology */}
+      {page === 'ontology' && (
+        <OntologyPage permissions={permissions} />
+      )}
 
-      {page === 'graph' && <KnowledgeGraphPage residents={residents} permissions={permissions} />}
+      {/* Knowledge Graph */}
+      {page === 'graph' && (
+        <KnowledgeGraphPage
+          residents={residents}
+          permissions={permissions}
+        />
+      )}
+
+      {/* Care Plan Skills */}
+      {page === 'careplan-skills' && permissions?.view_care_plan && (
+        <CarePlanSkillsPage
+          permissions={permissions}
+        />
+      )}
+
     </div>
   )
 }

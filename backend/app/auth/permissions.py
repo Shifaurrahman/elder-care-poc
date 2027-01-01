@@ -10,6 +10,11 @@ PERMISSIONS = {
     "activate_ontology": {"manager"},
     "reprocess_documents": {"manager"},
     "rebuild_graph": {"manager"},
+    "manage_skills": {"manager"},
+    "view_care_plan": {"manager", "nurse", "caregiver"},
+    "generate_care_plan": {"manager", "nurse"},
+    "review_care_plan": {"manager", "nurse"},
+    "approve_care_plan": {"manager"},
 }
 
 
