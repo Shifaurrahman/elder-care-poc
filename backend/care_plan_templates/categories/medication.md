@@ -7,13 +7,12 @@ Describe the resident's current medicines and what each one is for,
 using authorised records only.
 
 ## Information to retrieve
-- Primary: medication (current and historical medicines)
-- Constraint: allergy (show as context, never as a recommendation)
-- Constraint: condition (show as context)
-- Context: routine (timing of doses, for example after meals)
+- Primary: MedicationPrescription (current and ended doses)
+- Primary: Medication (the medicine names)
+- Constraint: Allergy (shown as context only)
 
 ## Include history
-Yes. Historical medicines go under a "Stopped or ended" heading.
+Yes. Ended medicines go under a "Stopped or ended" heading.
 
 ## Generation
 Mode: records only
@@ -22,18 +21,17 @@ Maximum items: 30
 ## Rules
 - Never recommend a new medicine.
 - Never change or infer a dose, frequency or duration.
-- Historical records must not be described as current.
-- Conflicting doses are shown as a conflict for the care team.
-  The agent does not resolve the conflict.
-- Every medicine line must show dose, frequency and start date,
-  or be flagged for review.
+- A dose marked as ended is never described as current.
+- If two current doses conflict, show both as a conflict. Do not resolve it.
+- A dose with no frequency is written as "frequency not recorded" and flagged for review.
+- Allergies are context, not instructions. Never say a medicine is safe or unsafe.
 
 ## Source requirements
-Every line must show the fact id, the document and its date,
-and the exact source quote.
+Every medicine line shows its source: the file name, the page if known, and the date
+(effective date first, then document date). Every point cites its fact id.
 
 ## Flags for review
 - Dose with no frequency.
 - Dose with no start date.
-- Two different doses for the same medicine with no clear end.
-- Allergy that matches a current medicine.
+- Two different current doses for the same medicine.
+- An allergy that matches a current medicine.
