@@ -206,7 +206,8 @@ def _valid_from(db, c) -> str | None:
 
 
 def write_graph_for(db, c, label_prefix: str = "") -> None:
-    """Write one approved candidate to Neo4j. Raises on failure."""
+    """Write one approved candidate to Neo4j, with its source details. Raises on failure."""
+    from app.documents.models import Document
     from app.graph.writer import write_fact
     from app.ontology.amendments import current_version
     from app.ontology.registry import load_ontology
@@ -221,6 +222,17 @@ def write_graph_for(db, c, label_prefix: str = "") -> None:
 
     hub = subject_label_for(onto, c.entity_type) or relationship_target(onto, c.entity_type)
 
+    doc = db.get(Document, c.document_id)
+    provenance = {
+        "excerpt": c.excerpt,
+        "page": c.page,
+        "document_id": c.document_id,
+        "document_name": doc.filename if doc else None,
+        "document_date": doc.document_date if doc else None,
+        "effective_date": c.effective_date,
+        "source_kind": "intake" if doc and doc.source_kind == "intake" else "upload",
+    }
+
     write_fact(
         candidate_id=c.id,
         resident_id=c.resident_id,
@@ -234,6 +246,8 @@ def write_graph_for(db, c, label_prefix: str = "") -> None:
         hub_label=hub,
         resident_name=_resident_name(db, c.resident_id),
         label_prefix=label_prefix,
+        entity_type=c.entity_type,
+        provenance=provenance,
     )
 
 def approve_candidate(db, candidate_id: int, user, label_prefix: str = "") -> dict:

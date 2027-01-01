@@ -1,11 +1,11 @@
 import ResidentList from '../components/ResidentList.jsx'
 
-export default function Dashboard({ user, residents, loading, error, onOpenResident }) {
+export default function Dashboard({ user, residents = [], loading, error, onOpenResident }) {
   return (
     <main className="flex-1 p-8 space-y-6">
       <div>
         <h2 className="text-2xl font-bold">Dashboard</h2>
-        <p className="text-sm text-slate-500">Welcome, {user.name}</p>
+        <p className="text-sm text-slate-500">Welcome, {user?.name ?? 'User'}</p>
       </div>
 
       <div className="bg-white rounded-xl shadow p-5 max-w-xs">

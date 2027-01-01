@@ -22,8 +22,10 @@ from app.review.routes import router as review_router
 from app.graph.client import close_driver, init_driver
 from app.graph.routes import router as graph_router
 from app.residents.intake_routes import router as intake_router
-from app.auth.models import Base, engine
 from app.db_migrate import add_missing_columns
+from app.careplan import models as careplan_models  # noqa: registers the tables
+from app.careplan.routes import router as skills_router
+from app.careplan.generate_routes import router as careplan_router
 
 
 @asynccontextmanager
@@ -67,3 +69,5 @@ app.include_router(extraction_router)
 app.include_router(review_router)
 app.include_router(graph_router)
 app.include_router(intake_router)
+app.include_router(skills_router)     # /careplan/skills (app/careplan/routes.py)
+app.include_router(careplan_router)   # /careplan (app/careplan/generate_routes.py)
